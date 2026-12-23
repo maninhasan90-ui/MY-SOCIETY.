@@ -1,0 +1,76 @@
+{
+  "project_info": {
+    "project_number": "274089778083",
+    "project_id": "my-society-c5e79",
+    "storage_bucket": "my-society-c5e79.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:274089778083:android:b79351bd0143e319e39816",
+        "android_client_info": {
+          "package_name": "com.mysociety.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "274089778083-50qbnm6vcurkun850hcp5rpgdfbmo0o4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mysociety.app",
+            "certificate_hash": "c3ec6e870138bca4e5f5e12e02ceb85f9edeada6"
+          }
+        },
+        {
+          "client_id": "274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAespSq7MZ63UJNgbEvn9SnKb9S2KJ8sQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:274089778083:android:54fdbb376a05e1b9e39816",
+        "android_client_info": {
+          "package_name": "com.mysociety.my_society"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAespSq7MZ63UJNgbEvn9SnKb9S2KJ8sQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
