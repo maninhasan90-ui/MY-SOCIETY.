@@ -6,12 +6,13 @@ on:
   push:
     branches:
       - main
-          paths:
-        - 'lib/**'
-        - 'android/**'
-        - 'test/**'
-        - 'pubspec.yaml'
-        - '.github/workflows/build-apk.yml'
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
@@ -40,6 +41,9 @@ jobs:
 
       - name: Check code
         run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
 
       - name: Build release APK
         run: flutter build apk --release
