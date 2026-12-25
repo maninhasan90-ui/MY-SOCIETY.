@@ -1,8 +1,18 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'firebase_options.dart';
-void main() async {
+
+const String webClientId =
+    '274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com';
+
+const Color blue = Color(0xFF3978D5);
+const Color background = Color(0xFFF4F7FC);
+const Color darkBlue = Color(0xFF20334F);
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(
@@ -11,10 +21,6 @@ void main() async {
 
   runApp(const MySocietyApp());
 }
-
-const Color blue = Color(0xFF3978D5);
-const Color background = Color(0xFFF4F7FC);
-const Color darkBlue = Color(0xFF20334F);
 
 class MySocietyApp extends StatelessWidget {
   const MySocietyApp({super.key});
@@ -29,15 +35,197 @@ class MySocietyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: blue),
         scaffoldBackgroundColor: background,
       ),
-      home: const WelcomePage(),
+      home: const AuthGate(),
     );
   }
 }
 
-// WELCOME SCREEN
+// AUTH GATE
 
-class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key});
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasData) {
+          return const HomePage();
+        }
+
+        return const LoginPage();
+      },
+    );
+  }
+}
+
+// LOGIN PAGE
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+
+  bool loading = false;
+  bool otpSent = false;
+  String verificationId = '';
+  String errorMessage = '';
+
+  Future<void> googleLogin() async {
+    setState(() {
+      loading = true;
+      errorMessage = '';
+    });
+
+    try {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: webClientId,
+      );
+
+      final googleUser =
+          await GoogleSignIn.instance.authenticate();
+
+      final googleAuth = googleUser.authentication;
+
+      final credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(
+        credential,
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        errorMessage = e.message ?? 'Google login failed.';
+      });
+    } catch (e) {
+      setState(() {
+        errorMessage = 'Google login failed: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  Future<void> sendOtp() async {
+    final phone = phoneController.text.trim();
+
+    if (phone.isEmpty || !phone.startsWith('+')) {
+      setState(() {
+        errorMessage =
+            'Enter phone number with country code. Example: +60123456789';
+      });
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      errorMessage = '';
+    });
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        timeout: const Duration(seconds: 60),
+
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          await FirebaseAuth.instance.signInWithCredential(
+            credential,
+          );
+        },
+
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted) return;
+          setState(() {
+            loading = false;
+            errorMessage = e.message ?? 'Phone verification failed.';
+          });
+        },
+
+        codeSent: (String id, int? resendToken) {
+          if (!mounted) return;
+          setState(() {
+            verificationId = id;
+            otpSent = true;
+            loading = false;
+          });
+        },
+
+        codeAutoRetrievalTimeout: (String id) {
+          verificationId = id;
+        },
+      );
+    } catch (e) {
+      setState(() {
+        errorMessage = 'Could not send OTP: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  Future<void> verifyOtp() async {
+    final code = otpController.text.trim();
+
+    if (code.isEmpty || verificationId.isEmpty) {
+      setState(() {
+        errorMessage = 'Enter the OTP code.';
+      });
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      errorMessage = '';
+    });
+
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: code,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(
+        credential,
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        errorMessage = e.message ?? 'Invalid OTP.';
+      });
+    } catch (e) {
+      setState(() {
+        errorMessage = 'OTP verification failed: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    otpController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,49 +233,122 @@ class WelcomePage extends StatelessWidget {
       backgroundColor: background,
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
                   Icons.people_alt_rounded,
-                  size: 90,
+                  size: 85,
                   color: blue,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
                 const Text(
                   'MY SOCIETY',
                   style: TextStyle(
-                    fontSize: 32,
+                    fontSize: 30,
                     fontWeight: FontWeight.bold,
                     color: darkBlue,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 const Text(
-                  'Welcome to a new beginning.',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.blueGrey,
+                  'Welcome! Sign in to continue.',
+                  style: TextStyle(color: Colors.blueGrey),
+                ),
+                const SizedBox(height: 32),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: OutlinedButton.icon(
+                    onPressed: loading ? null : googleLogin,
+                    icon: const Icon(Icons.g_mobiledata, size: 30),
+                    label: const Text('Continue with Google'),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: darkBlue,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 40),
+
+                const SizedBox(height: 24),
+
+                const Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('OR'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                TextField(
+                  controller: phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: 'Phone number',
+                    hintText: '+60123456789',
+                    prefixIcon: const Icon(Icons.phone),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+
+                if (otpSent) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: otpController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: InputDecoration(
+                      labelText: 'Enter OTP',
+                      prefixIcon: const Icon(Icons.lock),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 14),
+
                 SizedBox(
                   width: double.infinity,
                   height: 54,
                   child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const HomePage(),
-                        ),
-                      );
-                    },
-                    child: const Text('Enter MY SOCIETY'),
+                    onPressed: loading
+                        ? null
+                        : otpSent ? verifyOtp : sendOtp,
+                    child: Text(
+                      otpSent ? 'Verify OTP' : 'Send OTP',
+                    ),
                   ),
                 ),
+
+                if (loading) ...[
+                  const SizedBox(height: 20),
+                  const CircularProgressIndicator(),
+                ],
+
+                if (errorMessage.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    errorMessage,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
               ],
             ),
           ),
@@ -97,7 +358,7 @@ class WelcomePage extends StatelessWidget {
   }
 }
 
-// MAIN HOME PAGE
+// HOME PAGE
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -115,6 +376,14 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Future<void> logout() async {
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+
+    await FirebaseAuth.instance.signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -128,10 +397,7 @@ class _HomePageState extends State<HomePage> {
         title: 'Voice Room',
         icon: Icons.mic_rounded,
       ),
-      const SimpleTab(
-        title: 'Profile',
-        icon: Icons.person_rounded,
-      ),
+      const ProfileTab(),
     ];
 
     return Scaffold(
@@ -142,6 +408,13 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            onPressed: logout,
+            icon: const Icon(Icons.logout),
+          ),
+        ],
       ),
       body: IndexedStack(
         index: selectedIndex,
@@ -209,21 +482,18 @@ class HomeTab extends StatelessWidget {
           style: TextStyle(color: Colors.blueGrey),
         ),
         const SizedBox(height: 24),
-
         _homeCard(
           Icons.chat,
           'Private Chat',
           'Chat privately with your friends',
           onChat,
         ),
-
         _homeCard(
           Icons.mic,
           'Voice Room',
           'Join a voice room',
           onVoice,
         ),
-
         _homeCard(
           Icons.person,
           'My Profile',
@@ -314,7 +584,6 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         ),
-
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 18),
           child: Align(
@@ -328,9 +597,7 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         ),
-
         const SizedBox(height: 8),
-
         Expanded(
           child: filtered.isEmpty
               ? const Center(child: Text('No users found'))
@@ -351,10 +618,7 @@ class _ChatTabState extends State<ChatTab> {
                         contentPadding: const EdgeInsets.all(14),
                         leading: const CircleAvatar(
                           backgroundColor: Color(0xFFE5EEFC),
-                          child: Icon(
-                            Icons.person,
-                            color: blue,
-                          ),
+                          child: Icon(Icons.person, color: blue),
                         ),
                         title: Text(contact['name']!),
                         subtitle: Text('ID: ${contact['id']}'),
@@ -378,7 +642,6 @@ class _ChatTabState extends State<ChatTab> {
                   },
                 ),
         ),
-
         const Padding(
           padding: EdgeInsets.all(12),
           child: Text(
@@ -416,8 +679,7 @@ class _ConversationPageState extends State<ConversationPage> {
   final TextEditingController messageController =
       TextEditingController();
 
-  final ScrollController scrollController =
-      ScrollController();
+  final ScrollController scrollController = ScrollController();
 
   final List<Map<String, dynamic>> messages = [
     {'text': 'Welcome to MY SOCIETY!', 'mine': false},
@@ -426,7 +688,6 @@ class _ConversationPageState extends State<ConversationPage> {
 
   void sendMessage() {
     final text = messageController.text.trim();
-
     if (text.isEmpty) return;
 
     setState(() {
@@ -434,7 +695,6 @@ class _ConversationPageState extends State<ConversationPage> {
         'text': text,
         'mine': true,
       });
-
       messageController.clear();
     });
 
@@ -466,10 +726,7 @@ class _ConversationPageState extends State<ConversationPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.name,
-              style: const TextStyle(fontSize: 17),
-            ),
+            Text(widget.name, style: const TextStyle(fontSize: 17)),
             Text(
               widget.societyId,
               style: const TextStyle(
@@ -480,7 +737,6 @@ class _ConversationPageState extends State<ConversationPage> {
           ],
         ),
       ),
-
       body: Column(
         children: [
           Expanded(
@@ -497,9 +753,7 @@ class _ConversationPageState extends State<ConversationPage> {
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   child: Container(
-                    constraints: const BoxConstraints(
-                      maxWidth: 280,
-                    ),
+                    constraints: const BoxConstraints(maxWidth: 280),
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 15,
@@ -512,9 +766,7 @@ class _ConversationPageState extends State<ConversationPage> {
                     child: Text(
                       message['text'] as String,
                       style: TextStyle(
-                        color: mine
-                            ? Colors.white
-                            : Colors.black87,
+                        color: mine ? Colors.white : Colors.black87,
                         fontSize: 16,
                       ),
                     ),
@@ -523,20 +775,12 @@ class _ConversationPageState extends State<ConversationPage> {
               },
             ),
           ),
-
-          // MESSAGE INPUT AREA
-
           SafeArea(
             top: false,
             child: Container(
               width: double.infinity,
               color: Colors.white,
-              padding: const EdgeInsets.fromLTRB(
-                12,
-                8,
-                12,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -551,8 +795,7 @@ class _ConversationPageState extends State<ConversationPage> {
                         hintText: 'Write a private message...',
                         filled: true,
                         fillColor: background,
-                        contentPadding:
-                            const EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
@@ -563,9 +806,7 @@ class _ConversationPageState extends State<ConversationPage> {
                       ),
                     ),
                   ),
-
                   const SizedBox(width: 8),
-
                   IconButton(
                     onPressed: sendMessage,
                     icon: const Icon(
@@ -584,7 +825,48 @@ class _ConversationPageState extends State<ConversationPage> {
   }
 }
 
-// VOICE ROOM AND PROFILE PLACEHOLDERS
+// PROFILE TAB
+
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircleAvatar(
+              radius: 42,
+              backgroundColor: Color(0xFFE5EEFC),
+              child: Icon(Icons.person, size: 45, color: blue),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              user?.displayName ?? 'MY SOCIETY User',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              user?.email ?? user?.phoneNumber ?? '',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.blueGrey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// VOICE ROOM PLACEHOLDER
 
 class SimpleTab extends StatelessWidget {
   final String title;
