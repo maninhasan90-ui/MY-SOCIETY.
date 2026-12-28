@@ -2,5 +2,19 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "my-society-token",
   "main": "worker.js",
-  "compatibility_date": "2026-12-28"
+  "compatibility_date": "2026-12-28",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOM_COORDINATOR",
+        "class_name": "RoomCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RoomCoordinator"]
+    }
+  ]
 }
