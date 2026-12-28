@@ -161,3 +161,4 @@ export default {
     return room.fetch(internalRequest);
   }
 };
+export { RoomCoordinator } from "./room-coordinator.js";
