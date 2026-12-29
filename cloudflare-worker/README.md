@@ -24,3 +24,4 @@
 - Allocate speaker seats atomically.
 - Keep the existing Flutter login and chat unchanged.
 Cloudflare deployment trigger test.
+Build trigger test 2. 
