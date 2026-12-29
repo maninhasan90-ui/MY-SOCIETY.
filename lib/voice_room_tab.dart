@@ -19,8 +19,10 @@ class VoiceRoomTab extends StatefulWidget {
 }
 
 class _VoiceRoomTabState extends State<VoiceRoomTab> {
-  final TextEditingController _roomController = TextEditingController();
-  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _roomController =
+      TextEditingController();
+  final TextEditingController _nameController =
+      TextEditingController();
 
   RtcEngine? _engine;
   Timer? _heartbeatTimer;
@@ -28,7 +30,6 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   String? _roomId;
   String _role = '';
-  String _message = '';
   String _myName = 'Member';
 
   bool _loading = false;
@@ -38,15 +39,14 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Map<String, dynamic> _roomState = {};
 
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get _uid =>
+      FirebaseAuth.instance.currentUser?.uid ?? '';
 
-  bool get _canSpeak => _role == 'owner' || _role == 'speaker';
+  bool get _canSpeak =>
+      _role == 'owner' || _role == 'speaker';
 
   List<dynamic> get _speakers =>
       _roomState['speakers'] as List<dynamic>? ?? [];
-
-  List<dynamic> get _members =>
-      _roomState['members'] as List<dynamic>? ?? [];
 
   int get _listeners =>
       (_roomState['listeners'] as num?)?.toInt() ?? 0;
@@ -54,10 +54,13 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
   @override
   void initState() {
     super.initState();
+
     final user = FirebaseAuth.instance.currentUser;
+
     _myName = user?.displayName ??
         user?.phoneNumber ??
         'Member';
+
     _nameController.text = _myName;
   }
 
@@ -65,9 +68,12 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
   void dispose() {
     _heartbeatTimer?.cancel();
     _refreshTimer?.cancel();
+
     _roomController.dispose();
     _nameController.dispose();
+
     _disposeAgora();
+
     super.dispose();
   }
 
@@ -76,16 +82,19 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
     Map<String, dynamic> body,
   ) async {
     final user = FirebaseAuth.instance.currentUser;
+
     if (user == null) {
       throw Exception('Please login first.');
     }
 
     final idToken = await user.getIdToken();
+
     if (idToken == null) {
       throw Exception('Unable to get login token.');
     }
 
     final client = HttpClient();
+
     try {
       final request = await client.postUrl(
         Uri.parse('$voiceApi$path'),
@@ -95,17 +104,21 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         HttpHeaders.authorizationHeader,
         'Bearer $idToken',
       );
+
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode(body));
 
       final response = await request.close();
-      final responseText = await response.transform(
-        utf8.decoder,
-      ).join();
+
+      final responseText = await response
+          .transform(utf8.decoder)
+          .join();
 
       Map<String, dynamic> data = {};
+
       if (responseText.isNotEmpty) {
         final decoded = jsonDecode(responseText);
+
         if (decoded is Map<String, dynamic>) {
           data = decoded;
         }
@@ -138,7 +151,6 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
     setState(() {
       _loading = true;
-      _message = '';
     });
 
     try {
@@ -152,7 +164,10 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
       _roomController.text = roomId;
 
-      await _enterRoom(roomId, initialState: data);
+      await _enterRoom(
+        roomId,
+        initialState: data,
+      );
     } catch (e) {
       _showMessage(e.toString());
     } finally {
@@ -167,14 +182,14 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
     final roomId = _roomController.text.trim();
 
-    if (!RegExp(r'^[A-Za-z0-9_-]{3,48}$').hasMatch(roomId)) {
+    if (!RegExp(r'^[A-Za-z0-9_-]{3,48}$')
+        .hasMatch(roomId)) {
       _showMessage('Enter a valid Room ID.');
       return;
     }
 
     setState(() {
       _loading = true;
-      _message = '';
     });
 
     try {
@@ -220,7 +235,8 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
   }
 
   String _findMyRole(Map<String, dynamic> data) {
-    final members = data['members'] as List<dynamic>? ?? [];
+    final members =
+        data['members'] as List<dynamic>? ?? [];
 
     for (final member in members) {
       if (member is Map && member['uid'] == _uid) {
@@ -233,6 +249,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Future<void> _refreshState() async {
     final roomId = _roomId;
+
     if (roomId == null || !_connected) return;
 
     try {
@@ -252,14 +269,15 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
       });
 
       if (oldRole != newRole) {
-        if (newRole == 'owner' || newRole == 'speaker') {
+        if (newRole == 'owner' ||
+            newRole == 'speaker') {
           await _connectAgora();
         } else {
           await _leaveAgora();
         }
       }
     } catch (_) {
-      // Temporary network errors are retried by the next refresh.
+      // Temporary network errors are retried.
     }
   }
 
@@ -270,6 +288,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
       const Duration(seconds: 20),
       (_) async {
         final roomId = _roomId;
+
         if (roomId == null || !_connected) return;
 
         try {
@@ -293,6 +312,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Future<void> _claimSeat() async {
     final roomId = _roomId;
+
     if (roomId == null || _loading) return;
 
     setState(() => _loading = true);
@@ -301,7 +321,9 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
       await Permission.microphone.request();
 
       if (!await Permission.microphone.isGranted) {
-        throw Exception('Microphone permission is required.');
+        throw Exception(
+          'Microphone permission is required.',
+        );
       }
 
       await _request(
@@ -310,16 +332,20 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
       );
 
       await _refreshState();
+
       _showMessage('Speaker seat requested.');
     } catch (e) {
       _showMessage(e.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _releaseSeat() async {
     final roomId = _roomId;
+
     if (roomId == null || _loading) return;
 
     setState(() => _loading = true);
@@ -334,19 +360,25 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
     } catch (e) {
       _showMessage(e.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _connectAgora() async {
     final roomId = _roomId;
+
     if (roomId == null || !_canSpeak) return;
 
     try {
-      final permission = await Permission.microphone.request();
+      final permission =
+          await Permission.microphone.request();
 
       if (!permission.isGranted) {
-        throw Exception('Microphone permission denied.');
+        throw Exception(
+          'Microphone permission denied.',
+        );
       }
 
       final tokenData = await _request(
@@ -354,10 +386,15 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         {},
       );
 
-      final appId = tokenData['appId']?.toString() ?? '';
-      final token = tokenData['token']?.toString() ?? '';
+      final appId =
+          tokenData['appId']?.toString() ?? '';
+
+      final token =
+          tokenData['token']?.toString() ?? '';
+
       final channelName =
-          tokenData['channelName']?.toString() ?? roomId;
+          tokenData['channelName']?.toString() ??
+              roomId;
 
       if (appId.isEmpty || token.isEmpty) {
         throw Exception('Agora token is missing.');
@@ -378,7 +415,6 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         ChannelProfileType.channelProfileCommunication,
       );
 
-      // Fixed: Agora requires the named role parameter.
       await engine.setClientRole(
         role: ClientRoleType.clientRoleBroadcaster,
       );
@@ -388,7 +424,8 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         channelId: channelName,
         userAccount: _uid,
         options: ChannelMediaOptions(
-          clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          clientRoleType:
+              ClientRoleType.clientRoleBroadcaster,
           publishMicrophoneTrack: true,
           publishCameraTrack: false,
           autoSubscribeAudio: true,
@@ -425,6 +462,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Future<void> _leaveAgora() async {
     final engine = _engine;
+
     if (engine == null) return;
 
     try {
@@ -451,6 +489,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Future<void> _leaveRoom() async {
     final roomId = _roomId;
+
     if (roomId == null) return;
 
     _heartbeatTimer?.cancel();
@@ -494,7 +533,9 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
               : const Color(0xFFE7EEF9),
           child: Icon(
             icon,
-            color: occupied ? Colors.white : const Color(0xFF3978D5),
+            color: occupied
+                ? Colors.white
+                : const Color(0xFF3978D5),
             size: owner ? 30 : 25,
           ),
         ),
@@ -530,7 +571,8 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 10,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate:
+          const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         mainAxisSpacing: 18,
         crossAxisSpacing: 8,
@@ -562,7 +604,8 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   Widget _roomScreen() {
     final owner = _roomState['owner'] as Map?;
-    final ownerName = owner?['name']?.toString() ?? 'Room Owner';
+    final ownerName =
+        owner?['name']?.toString() ?? 'Room Owner';
 
     return Column(
       children: [
@@ -608,7 +651,10 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.headphones, color: Color(0xFF3978D5)),
+            const Icon(
+              Icons.headphones,
+              color: Color(0xFF3978D5),
+            ),
             const SizedBox(width: 8),
             Text('Listeners: $_listeners'),
           ],
@@ -621,7 +667,9 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
               _muted ? Icons.mic_off : Icons.mic,
             ),
             label: Text(
-              _muted ? 'Unmute Microphone' : 'Mute Microphone',
+              _muted
+                  ? 'Unmute Microphone'
+                  : 'Mute Microphone',
             ),
           ),
           if (_role == 'speaker')
@@ -674,7 +722,9 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
             prefixIcon: Icon(Icons.person),
           ),
           onChanged: (value) {
-            _myName = value.trim().isEmpty ? 'Member' : value.trim();
+            _myName = value.trim().isEmpty
+                ? 'Member'
+                : value.trim();
           },
         ),
         const SizedBox(height: 18),
