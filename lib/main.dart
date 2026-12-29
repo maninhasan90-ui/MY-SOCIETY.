@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'firebase_options.dart';
+import 'voice_room_tab.dart';
 
 const String webClientId =
     '274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com';
@@ -393,10 +394,7 @@ class _HomePageState extends State<HomePage> {
         onProfile: () => openTab(3),
       ),
       const ChatTab(),
-      const SimpleTab(
-        title: 'Voice Room',
-        icon: Icons.mic_rounded,
-      ),
+      const VoiceRoomTab(),
       const ProfileTab(),
     ];
 
@@ -861,44 +859,6 @@ class ProfileTab extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// VOICE ROOM PLACEHOLDER
-
-class SimpleTab extends StatelessWidget {
-  final String title;
-  final IconData icon;
-
-  const SimpleTab({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 75, color: blue),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Coming soon',
-            style: TextStyle(color: Colors.blueGrey),
-          ),
-        ],
       ),
     );
   }
