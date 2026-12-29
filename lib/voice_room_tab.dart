@@ -378,8 +378,9 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         ChannelProfileType.channelProfileCommunication,
       );
 
+      // Fixed: Agora requires the named role parameter.
       await engine.setClientRole(
-        ClientRoleType.clientRoleBroadcaster,
+        role: ClientRoleType.clientRoleBroadcaster,
       );
 
       await engine.joinChannelWithUserAccount(
@@ -576,7 +577,6 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
         const SizedBox(height: 8),
         TextButton.icon(
           onPressed: () {
-            // Copy the Room ID by selecting and copying the displayed text.
             _roomController.text = _roomId ?? '';
             _showMessage('Room ID is shown above.');
           },
