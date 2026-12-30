@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - voice-room-backend
     paths:
       - 'lib/**'
       - 'android/**'
@@ -36,13 +37,32 @@ jobs:
         with:
           channel: stable
 
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p android/app
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release-keystore.jks
+          test -s android/app/release-keystore.jks
+
+      - name: Create key.properties
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+        run: |
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+
       - name: Install dependencies
         run: flutter pub get
 
       - name: Check code
         run: flutter analyze --no-fatal-infos
-
-      
 
       - name: Build release APK
         run: flutter build apk --release
@@ -51,7 +71,6 @@ jobs:
         shell: bash
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          echo "APK Signer: $APKSIGNER"
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK
@@ -59,3 +78,9 @@ jobs:
         with:
           name: MY-SOCIETY-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Remove signing files
+        if: always()
+        run: |
+          rm -f android/key.properties
+          rm -f android/app/release-keystore.jks
