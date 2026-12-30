@@ -35,8 +35,9 @@ subprojects {
 // Ensure Android library plugins use API 36.
 subprojects {
     plugins.withId("com.android.library") {
-    extensions.configure<LibraryExtension> {
-        compileSdk = 36
+        extensions.configure<LibraryExtension> {
+            compileSdk = 36
+        }
     }
 }
 
