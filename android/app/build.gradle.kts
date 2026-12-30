@@ -1,4 +1,6 @@
 
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
@@ -31,8 +33,9 @@ android {
                 "Release keystore configuration is missing."
             }
 
-            val properties = java.util.Properties().apply {
-                propertiesFile.inputStream().use { load(it) }
+            val properties = Properties()
+            propertiesFile.inputStream().use { input ->
+                properties.load(input)
             }
 
             storeFile = file(properties.getProperty("storeFile"))
