@@ -34,12 +34,9 @@ subprojects {
 
 // Ensure Android library plugins use API 36.
 subprojects {
-    afterEvaluate {
-        if (plugins.hasPlugin("com.android.library")) {
-            extensions.configure<LibraryExtension> {
-                compileSdk = 36
-            }
-        }
+    plugins.withId("com.android.library") {
+    extensions.configure<LibraryExtension> {
+        compileSdk = 36
     }
 }
 
