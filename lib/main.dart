@@ -20,6 +20,11 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // Initialize Google Sign-In only once at startup.
+  await GoogleSignIn.instance.initialize(
+    serverClientId: webClientId,
+  );
+
   runApp(const MySocietyApp());
 }
 
@@ -92,30 +97,38 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      await GoogleSignIn.instance.initialize(
-        serverClientId: webClientId,
-      );
-
       final googleUser =
           await GoogleSignIn.instance.authenticate();
 
       final googleAuth = googleUser.authentication;
 
+      final idToken = googleAuth.idToken;
+
+      if (idToken == null) {
+        throw Exception(
+          'Google did not return an ID token. Check OAuth configuration.',
+        );
+      }
+
       final credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
+        idToken: idToken,
       );
 
       await FirebaseAuth.instance.signInWithCredential(
         credential,
       );
     } on FirebaseAuthException catch (e) {
-      setState(() {
-        errorMessage = e.message ?? 'Google login failed.';
-      });
+      if (mounted) {
+        setState(() {
+          errorMessage = e.message ?? 'Google login failed.';
+        });
+      }
     } catch (e) {
-      setState(() {
-        errorMessage = 'Google login failed: $e';
-      });
+      if (mounted) {
+        setState(() {
+          errorMessage = 'Google login failed: $e';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -172,9 +185,11 @@ class _LoginPageState extends State<LoginPage> {
         },
       );
     } catch (e) {
-      setState(() {
-        errorMessage = 'Could not send OTP: $e';
-      });
+      if (mounted) {
+        setState(() {
+          errorMessage = 'Could not send OTP: $e';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -207,13 +222,17 @@ class _LoginPageState extends State<LoginPage> {
         credential,
       );
     } on FirebaseAuthException catch (e) {
-      setState(() {
-        errorMessage = e.message ?? 'Invalid OTP.';
-      });
+      if (mounted) {
+        setState(() {
+          errorMessage = e.message ?? 'Invalid OTP.';
+        });
+      }
     } catch (e) {
-      setState(() {
-        errorMessage = 'OTP verification failed: $e';
-      });
+      if (mounted) {
+        setState(() {
+          errorMessage = 'OTP verification failed: $e';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -330,7 +349,9 @@ class _LoginPageState extends State<LoginPage> {
                   child: ElevatedButton(
                     onPressed: loading
                         ? null
-                        : otpSent ? verifyOtp : sendOtp,
+                        : otpSent
+                            ? verifyOtp
+                            : sendOtp,
                     child: Text(
                       otpSent ? 'Verify OTP' : 'Send OTP',
                     ),
