@@ -23,6 +23,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val propertiesFile = rootProject.file("key.properties")
+
+            require(propertiesFile.exists()) {
+                "Release keystore configuration is missing."
+            }
+
+            val properties = java.util.Properties().apply {
+                propertiesFile.inputStream().use { load(it) }
+            }
+
+            storeFile = file(properties.getProperty("storeFile"))
+            storePassword = properties.getProperty("storePassword")
+            keyAlias = properties.getProperty("keyAlias")
+            keyPassword = properties.getProperty("keyPassword")
+        }
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -30,7 +49,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
