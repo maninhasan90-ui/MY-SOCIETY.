@@ -6,7 +6,7 @@ import org.gradle.api.tasks.Delete
 plugins {
     id("com.google.gms.google-services") version "4.6.0" apply false
 }
-
+rootProject.extra["compileSdkVersion"] = 36
 allprojects {
     repositories {
         google()
