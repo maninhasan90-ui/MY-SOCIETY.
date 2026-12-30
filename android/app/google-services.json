@@ -59,6 +59,14 @@
           }
         },
         {
+          "client_id": "274089778083-8c5vijlf6lcc77pkt77lqtak1igetecp.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mysociety.my_society",
+            "certificate_hash": "6d12a6218dc7b210afbf427f8fac3626f0510efe"
+          }
+        },
+        {
           "client_id": "274089778083-b83l653sighs1kdf2f456ulvnbrvt69e.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
