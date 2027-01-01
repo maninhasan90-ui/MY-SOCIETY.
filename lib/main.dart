@@ -429,36 +429,12 @@ class _HomePageState extends State<HomePage> {
           titleSpacing: 16,
           title: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF061222),
-                  border: Border.all(
-                    color: const Color(0xFF08A9FF),
-                    width: 3,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x6608A9FF),
-                      blurRadius: 10,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    'MS',
-                    style: TextStyle(
-                      color: Color(0xFF35C4FF),
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                ),
-              ),
+              Image.asset(
+  'ms_logo.jpg.jpg',
+  width: 48,
+  height: 48,
+  fit: BoxFit.contain,
+),
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(
