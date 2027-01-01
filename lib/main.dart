@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'firebase_options.dart';
 import 'voice_room_tab.dart';
+import 'society_tab.dart';
 
 const String webClientId =
     '274089778083-e6picodsvkik1qhjmjaaiedokmp9g8pr.apps.googleusercontent.com';
@@ -380,7 +381,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-// HOME PAGE
+// MAIN APP SHELL — Chat, Voice Room, MY SOCIETY and Profile only.
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -392,78 +393,139 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
 
-  void openTab(int index) {
-    setState(() {
-      selectedIndex = index;
-    });
-  }
+  void openTab(int index) => setState(() => selectedIndex = index);
 
   Future<void> logout() async {
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
-
     await FirebaseAuth.instance.signOut();
   }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeTab(
-        onChat: () => openTab(1),
-        onVoice: () => openTab(2),
-        onProfile: () => openTab(3),
-      ),
       const ChatTab(),
       const VoiceRoomTab(),
+      const SocietyTab(),
       const ProfileTab(),
     ];
 
-    return Scaffold(
-      backgroundColor: background,
-      appBar: AppBar(
-        title: const Text(
-          'MY SOCIETY',
-          style: TextStyle(fontWeight: FontWeight.bold),
+    return Theme(
+      data: ThemeData(
+        brightness: Brightness.dark,
+        useMaterial3: true,
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF08A9FF),
+          surface: Color(0xFF0A1A2D),
         ),
-        backgroundColor: Colors.white,
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: logout,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+        scaffoldBackgroundColor: const Color(0xFF030D1A),
       ),
-      body: IndexedStack(
-        index: selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: openTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
+      child: Scaffold(
+        backgroundColor: const Color(0xFF030D1A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF061222),
+          foregroundColor: Colors.white,
+          titleSpacing: 16,
+          title: Row(
+            children: [
+              const CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0xFF087FD1),
+                child: Text('MS', style: TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MY SOCIETY',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
+                    Text('Chat • Voice • Community',
+                      style: TextStyle(fontSize: 11, color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_outlined),
-            selectedIcon: Icon(Icons.chat),
-            label: 'Chat',
+          actions: [
+            IconButton(
+              tooltip: 'Search',
+              onPressed: () => openTab(0),
+              icon: const Icon(Icons.search),
+            ),
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {},
+              icon: const Icon(Icons.notifications_none),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Account',
+              onSelected: (value) {
+                if (value == 'profile') openTab(3);
+                if (value == 'logout') logout();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'profile', child: Text('Profile')),
+                PopupMenuItem(value: 'logout', child: Text('Log out')),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: const Color(0xFF08A9FF),
+                  backgroundImage: FirebaseAuth.instance.currentUser?.photoURL != null
+                    ? NetworkImage(FirebaseAuth.instance.currentUser!.photoURL!)
+                    : null,
+                  child: FirebaseAuth.instance.currentUser?.photoURL == null
+                    ? const Icon(Icons.person, color: Colors.white)
+                    : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: IndexedStack(index: selectedIndex, children: pages),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF061426),
+            border: Border(top: BorderSide(color: Color(0xFF14558A), width: 1.2)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.mic_none),
-            selectedIcon: Icon(Icons.mic),
-            label: 'Voice Room',
+          child: SafeArea(
+            top: false,
+            child: NavigationBar(
+              height: 72,
+              backgroundColor: Colors.transparent,
+              indicatorColor: const Color(0xFF073F70),
+              selectedIndex: selectedIndex,
+              onDestinationSelected: openTab,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF20B5FF)),
+                  label: 'Chat',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.mic_none),
+                  selectedIcon: Icon(Icons.mic, color: Color(0xFF20B5FF)),
+                  label: 'Voice Room',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.public),
+                  selectedIcon: Icon(Icons.public, color: Color(0xFF20B5FF)),
+                  label: 'MY SOCIETY',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person, color: Color(0xFF20B5FF)),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -550,6 +612,43 @@ class HomeTab extends StatelessWidget {
   }
 }
 
+class _StoryBubble extends StatelessWidget {
+  final String label;
+  final bool add;
+
+  const _StoryBubble({required this.label, this.add = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 76,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF08A9FF), width: 2.5),
+            ),
+            child: CircleAvatar(
+              radius: 27,
+              backgroundColor: const Color(0xFF123B5D),
+              child: Icon(
+                add ? Icons.add : Icons.person,
+                color: const Color(0xFF20B5FF),
+                size: add ? 30 : 27,
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
 // PRIVATE CHAT TAB
 
 class ChatTab extends StatefulWidget {
@@ -586,6 +685,21 @@ class _ChatTabState extends State<ChatTab> {
 
     return Column(
       children: [
+        SizedBox(
+          height: 112,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            children: const [
+              _StoryBubble(label: 'My Story', add: true),
+              _StoryBubble(label: 'Friends'),
+              _StoryBubble(label: 'Nusrat'),
+              _StoryBubble(label: 'Rafiq'),
+              _StoryBubble(label: 'Mim'),
+              _StoryBubble(label: 'Rahul'),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(
@@ -608,7 +722,7 @@ class _ChatTabState extends State<ChatTab> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Private Conversations',
+              'Messages',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
