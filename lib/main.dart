@@ -402,45 +402,6 @@ class _HomePageState extends State<HomePage> {
     await FirebaseAuth.instance.signOut();
   }
 
-  Widget _bottomItem({
-    required IconData icon,
-    required IconData selectedIcon,
-    required String label,
-    required int index,
-  }) {
-    final selected = selectedIndex == index;
-    return GestureDetector(
-      onTap: () => openTab(index),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? const Color(0xFF073F70) : Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: selected
-                  ? const [BoxShadow(color: Color(0x6600AFFF), blurRadius: 14)]
-                  : const [],
-            ),
-            child: Icon(selected ? selectedIcon : icon,
-              color: selected ? const Color(0xFF20B5FF) : Colors.white,
-              size: 27),
-          ),
-          const SizedBox(height: 3),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            )),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -468,11 +429,35 @@ class _HomePageState extends State<HomePage> {
           titleSpacing: 16,
           title: Row(
             children: [
-              const CircleAvatar(
-                radius: 22,
-                backgroundColor: Color(0xFF087FD1),
-                child: Text('MS', style: TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.bold)),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF061222),
+                  border: Border.all(
+                    color: const Color(0xFF08A9FF),
+                    width: 3,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x6608A9FF),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Text(
+                    'MS',
+                    style: TextStyle(
+                      color: Color(0xFF35C4FF),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               const Expanded(
@@ -527,82 +512,39 @@ class _HomePageState extends State<HomePage> {
         ),
         body: IndexedStack(index: selectedIndex, children: pages),
         bottomNavigationBar: Container(
-          height: 92,
           decoration: const BoxDecoration(
             color: Color(0xFF061426),
             border: Border(top: BorderSide(color: Color(0xFF14558A), width: 1.2)),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(color: Color(0x33109FFF), blurRadius: 18, spreadRadius: 1),
-            ],
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
             top: false,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: _bottomItem(
-                    icon: Icons.chat_bubble_outline,
-                    selectedIcon: Icons.chat_bubble,
-                    label: 'Chat',
-                    index: 0,
-                  ),
+            child: NavigationBar(
+              height: 72,
+              backgroundColor: Colors.transparent,
+              indicatorColor: const Color(0xFF073F70),
+              selectedIndex: selectedIndex,
+              onDestinationSelected: openTab,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF20B5FF)),
+                  label: 'Chat',
                 ),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => openTab(1),
-                    behavior: HitTestBehavior.opaque,
-                    child: Transform.translate(
-                      offset: const Offset(0, -15),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF087BFF), Color(0xFF00C6FF)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              border: Border.all(color: const Color(0xFF38D5FF), width: 3),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x9900AFFF), blurRadius: 20, spreadRadius: 3),
-                              ],
-                            ),
-                            child: Icon(
-                              selectedIndex == 1 ? Icons.mic : Icons.mic_none,
-                              color: Colors.white,
-                              size: 42,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          const Text('Voice Room',
-                            maxLines: 1,
-                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
+                NavigationDestination(
+                  icon: Icon(Icons.mic_none),
+                  selectedIcon: Icon(Icons.mic, color: Color(0xFF20B5FF)),
+                  label: 'Voice Room',
                 ),
-                Expanded(
-                  child: _bottomItem(
-                    icon: Icons.public_outlined,
-                    selectedIcon: Icons.public,
-                    label: 'MY SOCIETY',
-                    index: 2,
-                  ),
+                NavigationDestination(
+                  icon: Icon(Icons.public),
+                  selectedIcon: Icon(Icons.public, color: Color(0xFF20B5FF)),
+                  label: 'MY SOCIETY',
                 ),
-                Expanded(
-                  child: _bottomItem(
-                    icon: Icons.person_outline,
-                    selectedIcon: Icons.person,
-                    label: 'Profile',
-                    index: 3,
-                  ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person, color: Color(0xFF20B5FF)),
+                  label: 'Profile',
                 ),
               ],
             ),
