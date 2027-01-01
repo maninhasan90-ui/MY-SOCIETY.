@@ -709,7 +709,9 @@ class _ChatTabState extends State<ChatTab> {
               hintText: 'Search name or Society ID',
               prefixIcon: const Icon(Icons.search),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: const Color(0xFF0B1B30),
+              hintStyle: const TextStyle(color: Colors.white60),
+              prefixIconColor: const Color(0xFF20B5FF),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
                 borderSide: BorderSide.none,
@@ -742,7 +744,7 @@ class _ChatTabState extends State<ChatTab> {
                     final contact = filtered[index];
 
                     return Card(
-                      color: Colors.white,
+                      color: const Color(0xFF0B1B30),
                       margin: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 5,
@@ -750,11 +752,11 @@ class _ChatTabState extends State<ChatTab> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFE5EEFC),
-                          child: Icon(Icons.person, color: blue),
+                          backgroundColor: Color(0xFF123B5D),
+                          child: Icon(Icons.person, color: Color(0xFF20B5FF)),
                         ),
-                        title: Text(contact['name']!),
-                        subtitle: Text('ID: ${contact['id']}'),
+                        title: Text(contact['name']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        subtitle: Text('ID: ${contact['id']}', style: const TextStyle(color: Colors.white70)),
                         trailing: const Icon(
                           Icons.chevron_right,
                           color: blue,
@@ -782,7 +784,7 @@ class _ChatTabState extends State<ChatTab> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11,
-              color: Colors.blueGrey,
+              color: Colors.white54,
             ),
           ),
         ),
@@ -853,9 +855,10 @@ class _ConversationPageState extends State<ConversationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: background,
+      backgroundColor: const Color(0xFF030D1A),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF061222),
+        foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -893,13 +896,13 @@ class _ConversationPageState extends State<ConversationPage> {
                       vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      color: mine ? blue : Colors.white,
+                      color: mine ? const Color(0xFF087FD1) : const Color(0xFF0B1B30),
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
                       message['text'] as String,
                       style: TextStyle(
-                        color: mine ? Colors.white : Colors.black87,
+                        color: Colors.white,
                         fontSize: 16,
                       ),
                     ),
@@ -912,7 +915,7 @@ class _ConversationPageState extends State<ConversationPage> {
             top: false,
             child: Container(
               width: double.infinity,
-              color: Colors.white,
+              color: const Color(0xFF061426),
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -927,7 +930,8 @@ class _ConversationPageState extends State<ConversationPage> {
                       decoration: InputDecoration(
                         hintText: 'Write a private message...',
                         filled: true,
-                        fillColor: background,
+                        fillColor: const Color(0xFF0B1B30),
+                        hintStyle: const TextStyle(color: Colors.white54),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
@@ -975,8 +979,8 @@ class ProfileTab extends StatelessWidget {
           children: [
             const CircleAvatar(
               radius: 42,
-              backgroundColor: Color(0xFFE5EEFC),
-              child: Icon(Icons.person, size: 45, color: blue),
+              backgroundColor: Color(0xFF123B5D),
+              child: Icon(Icons.person, size: 45, color: Color(0xFF20B5FF)),
             ),
             const SizedBox(height: 18),
             Text(
@@ -990,7 +994,7 @@ class ProfileTab extends StatelessWidget {
             Text(
               user?.email ?? user?.phoneNumber ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.blueGrey),
+              style: const TextStyle(color: Colors.white70),
             ),
           ],
         ),

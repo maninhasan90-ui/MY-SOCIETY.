@@ -764,11 +764,24 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
+    return Theme(
+      data: Theme.of(context).copyWith(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF030D1A),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF20B5FF),
+          surface: Color(0xFF0B1B30),
+        ),
+        textTheme: Theme.of(context).textTheme.apply(
+          bodyColor: Colors.white,
+          displayColor: Colors.white,
+        ),
+      ),
+      child: Scaffold(
+      backgroundColor: const Color(0xFF030D1A),
       appBar: AppBar(
         title: const Text('Voice Room'),
-        backgroundColor: const Color(0xFF3978D5),
+        backgroundColor: const Color(0xFF061222),
         foregroundColor: Colors.white,
         actions: [
           if (_connected)
@@ -793,6 +806,7 @@ class _VoiceRoomTabState extends State<VoiceRoomTab> {
                   ? _roomScreen()
                   : _homeScreen(),
         ),
+      ),
       ),
     );
   }
