@@ -31,3 +31,4 @@ flutter:
   uses-material-design: true
   assets:
     - ms_logo.jpg.jpg
+    - assets/ms_society_3d_logo.png
