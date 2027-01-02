@@ -308,7 +308,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           child: ClipOval(
                             child: Image.asset(
-                              'ms_society_3d_logo.png',
+                              'assets/ms_society_3d_logo.png',
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) => const DecoratedBox(
                                 decoration: BoxDecoration(
