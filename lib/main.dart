@@ -493,55 +493,201 @@ class _NeonCityPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final bg = Paint()..shader = const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF061B38), Color(0xFF020916), Color(0xFF010713)],
-    ).createShader(rect);
+    final bg = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0xFF061B3A),
+          Color(0xFF031329),
+          Color(0xFF010916),
+          Color(0xFF010713),
+        ],
+        stops: [0.0, 0.38, 0.72, 1.0],
+      ).createShader(rect);
     canvas.drawRect(rect, bg);
 
-    final glow = Paint()..color = const Color(0xFF087CC4).withOpacity(.13)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 38);
-    canvas.drawCircle(Offset(size.width * .5, size.height * .55), size.width * .42, glow);
+    // Soft blue atmospheric glow behind the logo and city.
+    final glowPaint = Paint()
+      ..color = const Color(0xFF087CC4).withOpacity(.16)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 46);
+    canvas.drawCircle(
+      Offset(size.width * .5, size.height * .36),
+      size.width * .48,
+      glowPaint,
+    );
 
-    final buildingPaint = Paint()..color = const Color(0xFF071D36);
-    final linePaint = Paint()..color = const Color(0xFF1598D4).withOpacity(.38)..strokeWidth = 1;
-    final baseY = size.height * .78;
+    // Large curved neon accents in the upper-left and upper-right corners.
+    final arcPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..shader = const LinearGradient(
+        colors: [Color(0x0025BFFF), Color(0xFF168BFF), Color(0xFF27D8FF)],
+      ).createShader(rect)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+    final leftArc = Path()
+      ..moveTo(-size.width * .18, size.height * .25)
+      ..cubicTo(
+        size.width * .12, size.height * .22,
+        size.width * .27, size.height * .08,
+        size.width * .48, -size.height * .10,
+      );
+    final rightArc = Path()
+      ..moveTo(size.width * .58, -size.height * .10)
+      ..cubicTo(
+        size.width * .78, size.height * .12,
+        size.width * .86, size.height * .29,
+        size.width * 1.18, size.height * .20,
+      );
+    canvas.drawPath(leftArc, arcPaint);
+    canvas.drawPath(rightArc, arcPaint);
+
+    // Futuristic city skyline on both sides, leaving the centre readable.
+    final buildingPaint = Paint()..color = const Color(0xFF061B34);
+    final edgePaint = Paint()
+      ..color = const Color(0xFF087FC0).withOpacity(.52)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8;
+    final windowPaint = Paint()..color = const Color(0xFF20C7FF).withOpacity(.58);
+    final horizonY = size.height * .405;
     final buildings = <Rect>[
-      Rect.fromLTWH(0, baseY - 64, size.width * .12, 110),
-      Rect.fromLTWH(size.width * .10, baseY - 92, size.width * .13, 140),
-      Rect.fromLTWH(size.width * .22, baseY - 48, size.width * .10, 96),
-      Rect.fromLTWH(size.width * .70, baseY - 70, size.width * .11, 118),
-      Rect.fromLTWH(size.width * .80, baseY - 105, size.width * .12, 153),
-      Rect.fromLTWH(size.width * .91, baseY - 58, size.width * .09, 106),
+      Rect.fromLTWH(0, horizonY - 74, size.width * .045, 112),
+      Rect.fromLTWH(size.width * .035, horizonY - 105, size.width * .055, 143),
+      Rect.fromLTWH(size.width * .085, horizonY - 58, size.width * .045, 96),
+      Rect.fromLTWH(size.width * .125, horizonY - 88, size.width * .052, 126),
+      Rect.fromLTWH(size.width * .175, horizonY - 48, size.width * .045, 86),
+      Rect.fromLTWH(size.width * .215, horizonY - 70, size.width * .035, 108),
+      Rect.fromLTWH(size.width * .755, horizonY - 56, size.width * .045, 94),
+      Rect.fromLTWH(size.width * .795, horizonY - 92, size.width * .052, 130),
+      Rect.fromLTWH(size.width * .845, horizonY - 48, size.width * .045, 86),
+      Rect.fromLTWH(size.width * .885, horizonY - 112, size.width * .058, 150),
+      Rect.fromLTWH(size.width * .94, horizonY - 72, size.width * .06, 110),
     ];
-    for (final building in buildings) {
+    for (int index = 0; index < buildings.length; index++) {
+      final building = buildings[index];
       canvas.drawRect(building, buildingPaint);
-      canvas.drawRect(building, linePaint);
-      for (double x = building.left + 7; x < building.right - 4; x += 13) {
-        for (double y = building.top + 9; y < building.bottom - 8; y += 17) {
-          canvas.drawRect(Rect.fromLTWH(x, y, 3, 5), Paint()..color = const Color(0xFF25BFFF).withOpacity(.42));
+      canvas.drawRect(building, edgePaint);
+      final stepX = building.width < 20 ? 6.0 : 8.0;
+      for (double x = building.left + 4; x < building.right - 3; x += stepX) {
+        for (double y = building.top + 9; y < building.bottom - 5; y += 13) {
+          if (((x + y + index * 7).round() % 3) != 0) {
+            canvas.drawRect(
+              Rect.fromLTWH(x, y, 2.2, 4.0),
+              windowPaint,
+            );
+          }
         }
       }
     }
 
-    final globePaint = Paint()..color = const Color(0xFF20BFFF).withOpacity(.23)..style = PaintingStyle.stroke..strokeWidth = 1;
-    final globeRect = Rect.fromCenter(center: Offset(size.width * .5, size.height * .94), width: size.width * .9, height: size.width * .34);
-    canvas.drawOval(globeRect, globePaint);
-    for (int i = -3; i <= 3; i++) {
-      final path = Path()..moveTo(size.width * .5 + i * size.width * .12, globeRect.top);
-      path.quadraticBezierTo(size.width * .5 + i * size.width * .18, size.height * .94, size.width * .5 + i * size.width * .12, globeRect.bottom);
-      canvas.drawPath(path, globePaint);
+    // Bright curved city horizon and layered light trails.
+    final horizonGlow = Paint()
+      ..color = const Color(0xFF00BFFF).withOpacity(.30)
+      ..strokeWidth = 13
+      ..style = PaintingStyle.stroke
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+    final horizon = Path()
+      ..moveTo(-size.width * .08, horizonY + 8)
+      ..quadraticBezierTo(
+        size.width * .5, horizonY + size.height * .10,
+        size.width * 1.08, horizonY + 8,
+      );
+    canvas.drawPath(horizon, horizonGlow);
+    final horizonLine = Paint()
+      ..color = const Color(0xFF22CFFF).withOpacity(.85)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(horizon, horizonLine);
+    for (int i = 0; i < 3; i++) {
+      final trail = Path()
+        ..moveTo(-size.width * .05, horizonY + 18 + i * 8)
+        ..quadraticBezierTo(
+          size.width * .5, horizonY + size.height * (.13 + i * .018),
+          size.width * 1.05, horizonY + 18 + i * 8,
+        );
+      canvas.drawPath(
+        trail,
+        Paint()
+          ..color = const Color(0xFF087FC0).withOpacity(.32 - i * .06)
+          ..strokeWidth = 1
+          ..style = PaintingStyle.stroke,
+      );
     }
-    for (int i = 1; i <= 3; i++) {
-      final y = globeRect.top + i * globeRect.height / 4;
-      canvas.drawOval(Rect.fromCenter(center: Offset(size.width * .5, y), width: globeRect.width * (1 - i * .12), height: 12), globePaint);
+
+    // Digital Earth at the bottom: latitude/longitude curves and network nodes.
+    final globeCenter = Offset(size.width * .5, size.height * 1.015);
+    final globeWidth = size.width * 1.18;
+    final globeHeight = size.width * .53;
+    final globeRect = Rect.fromCenter(
+      center: globeCenter,
+      width: globeWidth,
+      height: globeHeight,
+    );
+    final globeGlow = Paint()
+      ..color = const Color(0xFF078DFF).withOpacity(.25)
+      ..strokeWidth = 8
+      ..style = PaintingStyle.stroke
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13);
+    canvas.drawArc(globeRect, math.pi, math.pi, false, globeGlow);
+
+    final globeLine = Paint()
+      ..color = const Color(0xFF20BFFF).withOpacity(.52)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    canvas.drawArc(globeRect, math.pi, math.pi, false, globeLine);
+
+    for (int i = -4; i <= 4; i++) {
+      final x = size.width * .5 + i * size.width * .105;
+      final curve = Path()
+        ..moveTo(x, globeRect.top + globeRect.height * .08)
+        ..cubicTo(
+          size.width * .5 + i * size.width * .19,
+          size.height * .83,
+          size.width * .5 + i * size.width * .19,
+          size.height * 1.04,
+          x,
+          globeRect.bottom,
+        );
+      canvas.drawPath(curve, globeLine);
+    }
+    for (int i = 1; i <= 4; i++) {
+      final y = globeRect.top + i * globeRect.height * .19;
+      final latitude = Rect.fromCenter(
+        center: Offset(size.width * .5, y),
+        width: globeWidth * (1 - i * .105),
+        height: 12 + i * 3.0,
+      );
+      canvas.drawOval(latitude, globeLine);
+    }
+
+    final nodes = <Offset>[
+      Offset(size.width * .13, size.height * .925),
+      Offset(size.width * .25, size.height * .955),
+      Offset(size.width * .39, size.height * .91),
+      Offset(size.width * .51, size.height * .965),
+      Offset(size.width * .66, size.height * .915),
+      Offset(size.width * .80, size.height * .95),
+      Offset(size.width * .91, size.height * .91),
+    ];
+    final networkPaint = Paint()
+      ..color = const Color(0xFF21D8FF).withOpacity(.72)
+      ..strokeWidth = 1;
+    for (int i = 0; i < nodes.length - 1; i++) {
+      canvas.drawLine(nodes[i], nodes[i + 1], networkPaint);
+    }
+    final nodeGlow = Paint()
+      ..color = const Color(0xFF00BFFF).withOpacity(.8)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    final nodePaint = Paint()..color = const Color(0xFF9AF5FF);
+    for (final point in nodes) {
+      canvas.drawCircle(point, 5, nodeGlow);
+      canvas.drawCircle(point, 2.1, nodePaint);
     }
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
 
 // MAIN APP SHELL — Chat, Voice Room, MY SOCIETY and Profile only.
 
