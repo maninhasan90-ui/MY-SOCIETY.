@@ -21,7 +21,6 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Initialize Google Sign-In only once at startup.
   await GoogleSignIn.instance.initialize(
     serverClientId: webClientId,
   );
@@ -83,12 +82,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final phoneController = TextEditingController();
-  final otpController = TextEditingController();
-
   bool loading = false;
-  bool otpSent = false;
-  String verificationId = '';
   String errorMessage = '';
 
   Future<void> googleLogin() async {
@@ -102,7 +96,6 @@ class _LoginPageState extends State<LoginPage> {
           await GoogleSignIn.instance.authenticate();
 
       final googleAuth = googleUser.authentication;
-
       final idToken = googleAuth.idToken;
 
       if (idToken == null) {
@@ -137,241 +130,271 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> sendOtp() async {
-    final phone = phoneController.text.trim();
-
-    if (phone.isEmpty || !phone.startsWith('+')) {
-      setState(() {
-        errorMessage =
-            'Enter phone number with country code. Example: +60123456789';
-      });
-      return;
-    }
-
-    setState(() {
-      loading = true;
-      errorMessage = '';
-    });
-
-    try {
-      await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: phone,
-        timeout: const Duration(seconds: 60),
-
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          await FirebaseAuth.instance.signInWithCredential(
-            credential,
-          );
-        },
-
-        verificationFailed: (FirebaseAuthException e) {
-          if (!mounted) return;
-          setState(() {
-            loading = false;
-            errorMessage = e.message ?? 'Phone verification failed.';
-          });
-        },
-
-        codeSent: (String id, int? resendToken) {
-          if (!mounted) return;
-          setState(() {
-            verificationId = id;
-            otpSent = true;
-            loading = false;
-          });
-        },
-
-        codeAutoRetrievalTimeout: (String id) {
-          verificationId = id;
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          errorMessage = 'Could not send OTP: $e';
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
-  }
-
-  Future<void> verifyOtp() async {
-    final code = otpController.text.trim();
-
-    if (code.isEmpty || verificationId.isEmpty) {
-      setState(() {
-        errorMessage = 'Enter the OTP code.';
-      });
-      return;
-    }
-
-    setState(() {
-      loading = true;
-      errorMessage = '';
-    });
-
-    try {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: code,
-      );
-
-      await FirebaseAuth.instance.signInWithCredential(
-        credential,
-      );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          errorMessage = e.message ?? 'Invalid OTP.';
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          errorMessage = 'OTP verification failed: $e';
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    phoneController.dispose();
-    otpController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
+    const cyan = Color(0xFF08C9FF);
+    const navy = Color(0xFF020D1D);
+
     return Scaffold(
-      backgroundColor: background,
-      body: SafeArea(
-        child: Center(
+      backgroundColor: navy,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF061B38),
+              Color(0xFF020916),
+              Color(0xFF00152D),
+            ],
+          ),
+        ),
+        child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(22),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.people_alt_rounded,
-                  size: 85,
-                  color: blue,
+                const SizedBox(height: 20),
+
+                Container(
+                  width: 155,
+                  height: 155,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: cyan,
+                      width: 3,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: cyan.withOpacity(0.4),
+                        blurRadius: 25,
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'ms_logo.jpg.jpg',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 ),
+
                 const SizedBox(height: 18),
+
                 const Text(
                   'MY SOCIETY',
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    color: darkBlue,
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
                   ),
                 ),
+
                 const SizedBox(height: 8),
-                const Text(
-                  'Welcome! Sign in to continue.',
-                  style: TextStyle(color: Colors.blueGrey),
-                ),
-                const SizedBox(height: 32),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: OutlinedButton.icon(
-                    onPressed: loading ? null : googleLogin,
-                    icon: const Icon(Icons.g_mobiledata, size: 30),
-                    label: const Text('Continue with Google'),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: darkBlue,
-                    ),
+                const Text(
+                  'Chat • Voice Room • Community',
+                  style: TextStyle(
+                    color: Color(0xFFB9D7F5),
+                    fontSize: 14,
                   ),
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 25),
 
-                const Row(
+                Row(
                   children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('OR'),
+                    _loginFeature(
+                      Icons.chat_bubble,
+                      'Chat',
                     ),
-                    Expanded(child: Divider()),
+                    const SizedBox(width: 8),
+                    _loginFeature(
+                      Icons.mic,
+                      'Voice Room',
+                    ),
+                    const SizedBox(width: 8),
+                    _loginFeature(
+                      Icons.groups,
+                      'Community',
+                    ),
                   ],
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 28),
 
-                TextField(
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Phone number',
-                    hintText: '+60123456789',
-                    prefixIcon: const Icon(Icons.phone),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-
-                if (otpSent) ...[
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: otpController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: InputDecoration(
-                      labelText: 'Enter OTP',
-                      prefixIcon: const Icon(Icons.lock),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 14),
-
-                SizedBox(
+                Container(
                   width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: loading
-                        ? null
-                        : otpSent
-                            ? verifyOtp
-                            : sendOtp,
-                    child: Text(
-                      otpSent ? 'Verify OTP' : 'Send OTP',
-                    ),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF071B35),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: cyan),
+                    boxShadow: [
+                      BoxShadow(
+                        color: cyan.withOpacity(0.18),
+                        blurRadius: 22,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Welcome Back',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      const Text(
+                        'Sign in to continue to MY SOCIETY',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white70,
+                        ),
+                      ),
+
+                      const SizedBox(height: 25),
+
+                      // GOOGLE LOGIN - ACTIVE
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 55,
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              loading ? null : googleLogin,
+                          icon: const Text(
+                            'G',
+                            style: TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF4285F4),
+                            ),
+                          ),
+                          label: const Text(
+                            'Continue with Google',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: Colors.black,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(30),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // FACEBOOK - DESIGN ONLY
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 55,
+                        child: OutlinedButton.icon(
+                          onPressed: null,
+                          icon: const Icon(
+                            Icons.facebook,
+                            color: Color(0xFF1877F2),
+                            size: 27,
+                          ),
+                          label: const Text(
+                            'Continue with Facebook',
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            disabledForegroundColor:
+                                Colors.white70,
+                            side: const BorderSide(color: cyan),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(30),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // PHONE - DESIGN ONLY
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 55,
+                        child: OutlinedButton.icon(
+                          onPressed: null,
+                          icon: const Icon(
+                            Icons.phone_android,
+                            color: cyan,
+                          ),
+                          label: const Text(
+                            'Continue with Phone Number',
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            disabledForegroundColor:
+                                Colors.white70,
+                            side: const BorderSide(color: cyan),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(30),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      if (loading) ...[
+                        const SizedBox(height: 20),
+                        const CircularProgressIndicator(
+                          color: cyan,
+                        ),
+                      ],
+
+                      if (errorMessage.isNotEmpty) ...[
+                        const SizedBox(height: 15),
+                        Text(
+                          errorMessage,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 22),
+
+                      const Row(
+                        mainAxisAlignment:
+                            MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            color: cyan,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Secure Login',
+                            style: TextStyle(
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
 
-                if (loading) ...[
-                  const SizedBox(height: 20),
-                  const CircularProgressIndicator(),
-                ],
-
-                if (errorMessage.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text(
-                    errorMessage,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ],
+                const SizedBox(height: 25),
               ],
             ),
           ),
@@ -381,7 +404,43 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-// MAIN APP SHELL — Chat, Voice Room, MY SOCIETY and Profile only.
+// LOGIN FEATURE CARD
+
+Widget _loginFeature(IconData icon, String label) {
+  return Expanded(
+    child: Container(
+      height: 95,
+      decoration: BoxDecoration(
+        color: const Color(0xFF071B35),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFF087EFF),
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 30,
+            color: const Color(0xFF08C9FF),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// MAIN APP SHELL
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -393,12 +452,15 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
 
-  void openTab(int index) => setState(() => selectedIndex = index);
+  void openTab(int index) {
+    setState(() => selectedIndex = index);
+  }
 
   Future<void> logout() async {
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
+
     await FirebaseAuth.instance.signOut();
   }
 
@@ -419,7 +481,8 @@ class _HomePageState extends State<HomePage> {
           primary: Color(0xFF08A9FF),
           surface: Color(0xFF0A1A2D),
         ),
-        scaffoldBackgroundColor: const Color(0xFF030D1A),
+        scaffoldBackgroundColor:
+            Color(0xFF030D1A),
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFF030D1A),
@@ -430,20 +493,31 @@ class _HomePageState extends State<HomePage> {
           title: Row(
             children: [
               Image.asset(
-  'ms_logo.jpg.jpg',
-  width: 48,
-  height: 48,
-  fit: BoxFit.contain,
-),
+                'ms_logo.jpg.jpg',
+                width: 48,
+                height: 48,
+                fit: BoxFit.contain,
+              ),
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   children: [
-                    Text('MY SOCIETY 👑',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
-                    Text('Chat • Voice • Community',
-                      style: TextStyle(fontSize: 11, color: Colors.white70)),
+                    Text(
+                      'MY SOCIETY 👑',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 19,
+                      ),
+                    ),
+                    Text(
+                      'Chat • Voice • Community',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -458,7 +532,9 @@ class _HomePageState extends State<HomePage> {
             IconButton(
               tooltip: 'Notifications',
               onPressed: () {},
-              icon: const Icon(Icons.notifications_none),
+              icon: const Icon(
+                Icons.notifications_none,
+              ),
             ),
             PopupMenuButton<String>(
               tooltip: 'Account',
@@ -467,31 +543,61 @@ class _HomePageState extends State<HomePage> {
                 if (value == 'logout') logout();
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'profile', child: Text('Profile')),
-                PopupMenuItem(value: 'logout', child: Text('Log out')),
+                PopupMenuItem(
+                  value: 'profile',
+                  child: Text('Profile'),
+                ),
+                PopupMenuItem(
+                  value: 'logout',
+                  child: Text('Log out'),
+                ),
               ],
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                ),
                 child: CircleAvatar(
                   radius: 19,
-                  backgroundColor: const Color(0xFF08A9FF),
-                  backgroundImage: FirebaseAuth.instance.currentUser?.photoURL != null
-                    ? NetworkImage(FirebaseAuth.instance.currentUser!.photoURL!)
-                    : null,
-                  child: FirebaseAuth.instance.currentUser?.photoURL == null
-                    ? const Icon(Icons.person, color: Colors.white)
-                    : null,
+                  backgroundColor:
+                      const Color(0xFF08A9FF),
+                  backgroundImage:
+                      FirebaseAuth.instance.currentUser
+                                  ?.photoURL !=
+                              null
+                          ? NetworkImage(
+                              FirebaseAuth.instance
+                                  .currentUser!.photoURL!,
+                            )
+                          : null,
+                  child: FirebaseAuth.instance.currentUser
+                              ?.photoURL ==
+                          null
+                      ? const Icon(
+                          Icons.person,
+                          color: Colors.white,
+                        )
+                      : null,
                 ),
               ),
             ),
           ],
         ),
-        body: IndexedStack(index: selectedIndex, children: pages),
+        body: IndexedStack(
+          index: selectedIndex,
+          children: pages,
+        ),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Color(0xFF061426),
-            border: Border(top: BorderSide(color: Color(0xFF14558A), width: 1.2)),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(
+                color: Color(0xFF14558A),
+                width: 1.2,
+              ),
+            ),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(24),
+            ),
           ),
           child: SafeArea(
             top: false,
@@ -504,22 +610,34 @@ class _HomePageState extends State<HomePage> {
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.chat_bubble_outline),
-                  selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF20B5FF)),
+                  selectedIcon: Icon(
+                    Icons.chat_bubble,
+                    color: Color(0xFF20B5FF),
+                  ),
                   label: 'Chat',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.mic_none),
-                  selectedIcon: Icon(Icons.mic, color: Color(0xFF20B5FF)),
+                  selectedIcon: Icon(
+                    Icons.mic,
+                    color: Color(0xFF20B5FF),
+                  ),
                   label: 'Voice Room',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.public),
-                  selectedIcon: Icon(Icons.public, color: Color(0xFF20B5FF)),
+                  selectedIcon: Icon(
+                    Icons.public,
+                    color: Color(0xFF20B5FF),
+                  ),
                   label: 'MY SOCIETY',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person, color: Color(0xFF20B5FF)),
+                  selectedIcon: Icon(
+                    Icons.person,
+                    color: Color(0xFF20B5FF),
+                  ),
                   label: 'Profile',
                 ),
               ],
@@ -603,10 +721,15 @@ class HomeTab extends StatelessWidget {
         ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
         subtitle: Text(subtitle),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+        ),
       ),
     );
   }
@@ -616,7 +739,10 @@ class _StoryBubble extends StatelessWidget {
   final String label;
   final bool add;
 
-  const _StoryBubble({required this.label, this.add = false});
+  const _StoryBubble({
+    required this.label,
+    this.add = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -628,11 +754,15 @@ class _StoryBubble extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF08A9FF), width: 2.5),
+              border: Border.all(
+                color: const Color(0xFF08A9FF),
+                width: 2.5,
+              ),
             ),
             child: CircleAvatar(
               radius: 27,
-              backgroundColor: const Color(0xFF123B5D),
+              backgroundColor:
+                  const Color(0xFF123B5D),
               child: Icon(
                 add ? Icons.add : Icons.person,
                 color: const Color(0xFF20B5FF),
@@ -641,8 +771,15 @@ class _StoryBubble extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: Colors.white)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -676,11 +813,16 @@ class _ChatTabState extends State<ChatTab> {
 
   @override
   Widget build(BuildContext context) {
-    final query = searchController.text.toLowerCase().trim();
+    final query =
+        searchController.text.toLowerCase().trim();
 
     final filtered = contacts.where((contact) {
-      return contact['name']!.toLowerCase().contains(query) ||
-          contact['id']!.toLowerCase().contains(query);
+      return contact['name']!
+              .toLowerCase()
+              .contains(query) ||
+          contact['id']!
+              .toLowerCase()
+              .contains(query);
     }).toList();
 
     return Column(
@@ -689,9 +831,15 @@ class _ChatTabState extends State<ChatTab> {
           height: 112,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
             children: const [
-              _StoryBubble(label: 'My Story', add: true),
+              _StoryBubble(
+                label: 'My Story',
+                add: true,
+              ),
               _StoryBubble(label: 'Friends'),
               _StoryBubble(label: 'Nusrat'),
               _StoryBubble(label: 'Rafiq'),
@@ -710,8 +858,11 @@ class _ChatTabState extends State<ChatTab> {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: const Color(0xFF0B1B30),
-              hintStyle: const TextStyle(color: Colors.white60),
-              prefixIconColor: const Color(0xFF20B5FF),
+              hintStyle: const TextStyle(
+                color: Colors.white60,
+              ),
+              prefixIconColor:
+                  const Color(0xFF20B5FF),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
                 borderSide: BorderSide.none,
@@ -735,10 +886,13 @@ class _ChatTabState extends State<ChatTab> {
         const SizedBox(height: 8),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('No users found'))
+              ? const Center(
+                  child: Text('No users found'),
+                )
               : ListView.builder(
                   keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
+                      ScrollViewKeyboardDismissBehavior
+                          .onDrag,
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final contact = filtered[index];
@@ -750,13 +904,29 @@ class _ChatTabState extends State<ChatTab> {
                         vertical: 5,
                       ),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.all(14),
+                        contentPadding:
+                            const EdgeInsets.all(14),
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFF123B5D),
-                          child: Icon(Icons.person, color: Color(0xFF20B5FF)),
+                          backgroundColor:
+                              Color(0xFF123B5D),
+                          child: Icon(
+                            Icons.person,
+                            color: Color(0xFF20B5FF),
+                          ),
                         ),
-                        title: Text(contact['name']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                        subtitle: Text('ID: ${contact['id']}', style: const TextStyle(color: Colors.white70)),
+                        title: Text(
+                          contact['name']!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'ID: ${contact['id']}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                          ),
+                        ),
                         trailing: const Icon(
                           Icons.chevron_right,
                           color: blue,
@@ -765,7 +935,8 @@ class _ChatTabState extends State<ChatTab> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => ConversationPage(
+                              builder: (_) =>
+                                  ConversationPage(
                                 name: contact['name']!,
                                 societyId: contact['id']!,
                               ),
@@ -810,11 +981,13 @@ class ConversationPage extends StatefulWidget {
       _ConversationPageState();
 }
 
-class _ConversationPageState extends State<ConversationPage> {
+class _ConversationPageState
+    extends State<ConversationPage> {
   final TextEditingController messageController =
       TextEditingController();
 
-  final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController =
+      ScrollController();
 
   final List<Map<String, dynamic>> messages = [
     {'text': 'Welcome to MY SOCIETY!', 'mine': false},
@@ -862,7 +1035,10 @@ class _ConversationPageState extends State<ConversationPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.name, style: const TextStyle(fontSize: 17)),
+            Text(
+              widget.name,
+              style: const TextStyle(fontSize: 17),
+            ),
             Text(
               widget.societyId,
               style: const TextStyle(
@@ -889,19 +1065,25 @@ class _ConversationPageState extends State<ConversationPage> {
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   child: Container(
-                    constraints: const BoxConstraints(maxWidth: 280),
-                    margin: const EdgeInsets.only(bottom: 12),
+                    constraints:
+                        const BoxConstraints(maxWidth: 280),
+                    margin: const EdgeInsets.only(
+                      bottom: 12,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 15,
                       vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      color: mine ? const Color(0xFF087FD1) : const Color(0xFF0B1B30),
-                      borderRadius: BorderRadius.circular(18),
+                      color: mine
+                          ? const Color(0xFF087FD1)
+                          : const Color(0xFF0B1B30),
+                      borderRadius:
+                          BorderRadius.circular(18),
                     ),
                     child: Text(
                       message['text'] as String,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                       ),
@@ -916,9 +1098,15 @@ class _ConversationPageState extends State<ConversationPage> {
             child: Container(
               width: double.infinity,
               color: const Color(0xFF061426),
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              padding: const EdgeInsets.fromLTRB(
+                12,
+                8,
+                12,
+                8,
+              ),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment:
+                    CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
@@ -928,16 +1116,22 @@ class _ConversationPageState extends State<ConversationPage> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => sendMessage(),
                       decoration: InputDecoration(
-                        hintText: 'Write a private message...',
+                        hintText:
+                            'Write a private message...',
                         filled: true,
-                        fillColor: const Color(0xFF0B1B30),
-                        hintStyle: const TextStyle(color: Colors.white54),
-                        contentPadding: const EdgeInsets.symmetric(
+                        fillColor:
+                            const Color(0xFF0B1B30),
+                        hintStyle: const TextStyle(
+                          color: Colors.white54,
+                        ),
+                        contentPadding:
+                            const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
+                          borderRadius:
+                              BorderRadius.circular(25),
                           borderSide: BorderSide.none,
                         ),
                       ),
@@ -980,7 +1174,11 @@ class ProfileTab extends StatelessWidget {
             const CircleAvatar(
               radius: 42,
               backgroundColor: Color(0xFF123B5D),
-              child: Icon(Icons.person, size: 45, color: Color(0xFF20B5FF)),
+              child: Icon(
+                Icons.person,
+                size: 45,
+                color: Color(0xFF20B5FF),
+              ),
             ),
             const SizedBox(height: 18),
             Text(
@@ -994,7 +1192,9 @@ class ProfileTab extends StatelessWidget {
             Text(
               user?.email ?? user?.phoneNumber ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
+              style: const TextStyle(
+                color: Colors.white70,
+              ),
             ),
           ],
         ),
