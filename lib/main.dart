@@ -21,6 +21,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // Initialize Google Sign-In only once at startup.
   await GoogleSignIn.instance.initialize(
     serverClientId: webClientId,
   );
@@ -82,7 +83,12 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+
   bool loading = false;
+  bool otpSent = false;
+  String verificationId = '';
   String errorMessage = '';
 
   Future<void> googleLogin() async {
@@ -96,6 +102,7 @@ class _LoginPageState extends State<LoginPage> {
           await GoogleSignIn.instance.authenticate();
 
       final googleAuth = googleUser.authentication;
+
       final idToken = googleAuth.idToken;
 
       if (idToken == null) {
@@ -108,7 +115,9 @@ class _LoginPageState extends State<LoginPage> {
         idToken: idToken,
       );
 
-      await FirebaseAuth.instance.signInWithCredential(credential);
+      await FirebaseAuth.instance.signInWithCredential(
+        credential,
+      );
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         setState(() {
@@ -128,385 +137,314 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> sendOtp() async {
+    final phone = phoneController.text.trim();
+
+    if (phone.isEmpty || !phone.startsWith('+')) {
+      setState(() {
+        errorMessage =
+            'Enter phone number with country code. Example: +60123456789';
+      });
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      errorMessage = '';
+    });
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        timeout: const Duration(seconds: 60),
+
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          await FirebaseAuth.instance.signInWithCredential(
+            credential,
+          );
+        },
+
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted) return;
+          setState(() {
+            loading = false;
+            errorMessage = e.message ?? 'Phone verification failed.';
+          });
+        },
+
+        codeSent: (String id, int? resendToken) {
+          if (!mounted) return;
+          setState(() {
+            verificationId = id;
+            otpSent = true;
+            loading = false;
+          });
+        },
+
+        codeAutoRetrievalTimeout: (String id) {
+          verificationId = id;
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          errorMessage = 'Could not send OTP: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  Future<void> verifyOtp() async {
+    final code = otpController.text.trim();
+
+    if (code.isEmpty || verificationId.isEmpty) {
+      setState(() {
+        errorMessage = 'Enter the OTP code.';
+      });
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      errorMessage = '';
+    });
+
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: code,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(
+        credential,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          errorMessage = e.message ?? 'Invalid OTP.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          errorMessage = 'OTP verification failed: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    otpController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    const cyan = Color(0xFF08D5FF);
-    const navy = Color(0xFF020B1B);
+    const cyan = Color(0xFF18C8FF);
+    const navy = Color(0xFF020B19);
+    final screenWidth = MediaQuery.sizeOf(context).width;
 
     return Scaffold(
       backgroundColor: navy,
       body: Stack(
         children: [
           const Positioned.fill(
-            child: CustomPaint(
-              painter: _NeonLoginBackdropPainter(),
-            ),
+            child: CustomPaint(painter: _NeonCityPainter()),
           ),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final compact = constraints.maxHeight < 760;
                 return SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    18,
-                    compact ? 5 : 12,
-                    18,
-                    22,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 39,
+                      minHeight: constraints.maxHeight - 26,
                     ),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Align(
                           alignment: Alignment.topRight,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 8,
+                              horizontal: 13, vertical: 7,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF071A32),
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: const Color(0xFF83BFFF),
-                                width: 1.2,
-                              ),
+                              color: const Color(0xCC071A31),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: cyan.withOpacity(.55)),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.language,
-                                    color: Colors.white, size: 20),
-                                SizedBox(width: 8),
-                                Text(
-                                  'English',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                SizedBox(width: 5),
-                                Icon(Icons.keyboard_arrow_down,
-                                    color: Colors.white, size: 18),
+                                Icon(Icons.language, color: cyan, size: 16),
+                                SizedBox(width: 6),
+                                Text('English', style: TextStyle(color: Colors.white, fontSize: 12)),
+                                Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 17),
                               ],
                             ),
                           ),
                         ),
-                        SizedBox(height: compact ? 3 : 8),
-                        _ThreeDMSLogo(size: compact ? 148 : 178),
-                        SizedBox(height: compact ? 4 : 9),
+                        const SizedBox(height: 3),
+                        Container(
+                          width: screenWidth < 360 ? 112 : 132,
+                          height: screenWidth < 360 ? 112 : 132,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(color: cyan.withOpacity(.35), blurRadius: 30, spreadRadius: 3),
+                              BoxShadow(color: const Color(0xFF176BFF).withOpacity(.25), blurRadius: 48),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'ms_society_3d_logo.png',
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(colors: [Color(0xFF173C69), Color(0xFF061426)]),
+                                ),
+                                child: Center(
+                                  child: Text('MS', style: TextStyle(color: Colors.white, fontSize: 42, fontWeight: FontWeight.w900)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
                         const Text(
                           'MY SOCIETY',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 34,
-                            height: 1.05,
+                            fontSize: 29,
                             fontWeight: FontWeight.w900,
-                            fontStyle: FontStyle.italic,
-                            letterSpacing: 1.1,
-                            shadows: [
-                              Shadow(
-                                color: Color(0xFF168DFF),
-                                blurRadius: 18,
-                              ),
-                              Shadow(
-                                color: Colors.black87,
-                                offset: Offset(2, 4),
-                                blurRadius: 3,
-                              ),
-                            ],
+                            letterSpacing: 2.0,
+                            shadows: [Shadow(color: cyan, blurRadius: 15)],
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         const Text(
-                          'Chat • Voice Room • Community',
+                          'Chat  •  Voice Room  •  Community',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFFD0E5FF),
-                            fontSize: 15,
-                            letterSpacing: .3,
-                          ),
+                          style: TextStyle(color: Color(0xFFB8DDF8), fontSize: 12, letterSpacing: .4),
                         ),
-                        SizedBox(height: compact ? 17 : 25),
+                        const SizedBox(height: 13),
                         Row(
                           children: const [
-                            _LoginFeatureCard(
-                              icon: Icons.chat_bubble,
-                              label: 'Chat',
-                            ),
-                            SizedBox(width: 9),
-                            _LoginFeatureCard(
-                              icon: Icons.mic,
-                              label: 'Voice Room',
-                            ),
-                            SizedBox(width: 9),
-                            _LoginFeatureCard(
-                              icon: Icons.groups,
-                              label: 'Community',
-                            ),
+                            _LoginFeature(icon: Icons.chat_bubble_rounded, label: 'Chat'),
+                            SizedBox(width: 8),
+                            _LoginFeature(icon: Icons.mic_rounded, label: 'Voice Room'),
+                            SizedBox(width: 8),
+                            _LoginFeature(icon: Icons.groups_rounded, label: 'Community'),
                           ],
                         ),
-                        SizedBox(height: compact ? 19 : 27),
+                        const SizedBox(height: 15),
                         Container(
                           width: double.infinity,
-                          padding: EdgeInsets.fromLTRB(
-                            compact ? 16 : 20,
-                            compact ? 19 : 24,
-                            compact ? 16 : 20,
-                            compact ? 17 : 21,
-                          ),
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          padding: const EdgeInsets.fromLTRB(17, 17, 17, 15),
                           decoration: BoxDecoration(
-                            color: const Color(0xE9081B35),
-                            borderRadius: BorderRadius.circular(31),
-                            border: Border.all(
-                              color: const Color(0xFF159DFF),
-                              width: 1.5,
-                            ),
+                            color: const Color(0xE8071A30),
+                            borderRadius: BorderRadius.circular(25),
+                            border: Border.all(color: cyan.withOpacity(.85), width: 1.2),
                             boxShadow: [
-                              BoxShadow(
-                                color: cyan.withOpacity(.23),
-                                blurRadius: 26,
-                                spreadRadius: 1,
-                              ),
-                              const BoxShadow(
-                                color: Color(0x66000000),
-                                blurRadius: 18,
-                                offset: Offset(0, 10),
-                              ),
+                              BoxShadow(color: cyan.withOpacity(.17), blurRadius: 25, spreadRadius: 1),
                             ],
                           ),
                           child: Column(
                             children: [
                               const Text(
                                 'Welcome Back',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 29,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                                style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800),
                               ),
-                              const SizedBox(height: 7),
+                              const SizedBox(height: 4),
                               const Text(
                                 'Sign in to continue to MY SOCIETY',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Color(0xFFC6D8EE),
-                                  fontSize: 14,
-                                ),
+                                style: TextStyle(color: Color(0xFFB8CDE0), fontSize: 12),
                               ),
-                              SizedBox(height: compact ? 19 : 25),
-
-                              // Google sign-in is the only active login method.
+                              const SizedBox(height: 15),
                               SizedBox(
                                 width: double.infinity,
-                                height: 58,
-                                child: ElevatedButton(
+                                height: 48,
+                                child: ElevatedButton.icon(
                                   onPressed: loading ? null : googleLogin,
+                                  icon: const Text('G', style: TextStyle(color: Color(0xFF4285F4), fontSize: 23, fontWeight: FontWeight.w900)),
+                                  label: const Text('Continue with Google', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF101827),
-                                    elevation: 3,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(32),
-                                    ),
-                                  ),
-                                  child: const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        'G',
-                                        style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF4285F4),
-                                        ),
-                                      ),
-                                      SizedBox(width: 13),
-                                      Flexible(
-                                        child: Text(
-                                          'Continue with Google',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                    foregroundColor: const Color(0xFF17283A),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                              const Row(
-                                children: [
-                                  Expanded(
-                                    child: Divider(
-                                      color: Color(0xFF91A9C7),
-                                      thickness: 1,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding:
-                                        EdgeInsets.symmetric(horizontal: 14),
-                                    child: Text(
-                                      'OR',
-                                      style: TextStyle(
-                                        color: Color(0xFFD4E4F7),
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Divider(
-                                      color: Color(0xFF91A9C7),
-                                      thickness: 1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-
-                              // Facebook is shown for the planned future integration.
-                              _LoginOutlineButton(
-                                icon: Icons.facebook,
-                                iconColor: const Color(0xFF1877F2),
-                                label: 'Continue with Facebook',
-                              ),
-                              const SizedBox(height: 12),
-
-                              // Phone UI is visible but not connected yet.
-                              Container(
-                                height: 56,
+                              const SizedBox(height: 9),
+                              SizedBox(
                                 width: double.infinity,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 13),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF07172D),
-                                  borderRadius: BorderRadius.circular(30),
-                                  border: Border.all(
-                                    color: const Color(0xFF51CFFF),
-                                    width: 1.5,
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: null,
+                                  icon: const Icon(Icons.facebook, color: Color(0xFF58A1FF), size: 23),
+                                  label: const Text('Continue with Facebook', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    disabledForegroundColor: Colors.white,
+                                    side: BorderSide(color: cyan.withOpacity(.8)),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                                   ),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Text('🇲🇾',
-                                        style: TextStyle(fontSize: 23)),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      '+60',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    Icon(Icons.keyboard_arrow_down,
-                                        color: Color(0xFFBFD7F0)),
-                                    SizedBox(width: 12),
-                                    SizedBox(
-                                      height: 28,
-                                      child: VerticalDivider(
-                                        color: Color(0xFF8AAAC9),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    SizedBox(width: 12),
-                                    Icon(Icons.call,
-                                        color: Color(0xFFD4E8FF), size: 22),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Phone number',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Color(0xFFC5D8EE),
-                                          fontSize: 15,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              Container(
+                              const SizedBox(height: 9),
+                              SizedBox(
                                 width: double.infinity,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(30),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF06C8F5),
-                                      Color(0xFF087BFF),
-                                      Color(0xFF123DEB),
-                                    ],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: cyan.withOpacity(.30),
-                                      blurRadius: 15,
-                                      offset: const Offset(0, 5),
-                                    ),
-                                  ],
-                                ),
-                                child: const Center(
-                                  child: Text(
-                                    'Continue with Phone',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                height: 48,
+                                child: OutlinedButton.icon(
+                                  onPressed: null,
+                                  icon: const Icon(Icons.phone_iphone_rounded, color: cyan, size: 21),
+                                  label: const Text('Continue with Phone Number', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    disabledForegroundColor: Colors.white,
+                                    side: BorderSide(color: cyan.withOpacity(.8)),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                                   ),
                                 ),
                               ),
                               if (loading) ...[
-                                const SizedBox(height: 16),
-                                const CircularProgressIndicator(
-                                  color: cyan,
-                                ),
+                                const SizedBox(height: 12),
+                                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: cyan)),
                               ],
                               if (errorMessage.isNotEmpty) ...[
-                                const SizedBox(height: 13),
-                                Text(
-                                  errorMessage,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.redAccent,
-                                    fontSize: 12,
-                                  ),
-                                ),
+                                const SizedBox(height: 10),
+                                Text(errorMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
                               ],
-                              const SizedBox(height: 17),
+                              const SizedBox(height: 12),
                               const Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    Icons.verified_user_outlined,
-                                    color: cyan,
-                                    size: 25,
-                                  ),
-                                  SizedBox(width: 9),
-                                  Flexible(
-                                    child: Text(
-                                      'Secure Login • OTP Verification',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Color(0xFFD0E1F5),
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
+                                  Icon(Icons.verified_user_rounded, color: cyan, size: 17),
+                                  SizedBox(width: 7),
+                                  Text('Secure Login  •  OTP Verification', style: TextStyle(color: Color(0xFFB8DDF8), fontSize: 11)),
                                 ],
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 25),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'CONNECT • SHARE • BELONG',
+                          style: TextStyle(color: Color(0xFF4E9DCB), fontSize: 9, letterSpacing: 2, fontWeight: FontWeight.w600),
+                        ),
                       ],
                     ),
                   ),
@@ -520,48 +458,28 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-class _LoginFeatureCard extends StatelessWidget {
+class _LoginFeature extends StatelessWidget {
   final IconData icon;
   final String label;
-
-  const _LoginFeatureCard({
-    required this.icon,
-    required this.label,
-  });
+  const _LoginFeature({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        height: 91,
+        height: 66,
         decoration: BoxDecoration(
-          color: const Color(0xD9071B34),
-          borderRadius: BorderRadius.circular(21),
-          border: Border.all(
-            color: const Color(0xFF1765A8),
-            width: 1.2,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x3311AFFF),
-              blurRadius: 12,
-            ),
-          ],
+          color: const Color(0xD908203A),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFF168BD2).withOpacity(.8)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: const Color(0xFF08D5FF), size: 31),
-            const SizedBox(height: 7),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Icon(icon, color: const Color(0xFF39C9FF), size: 23),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
           ],
         ),
       ),
@@ -569,379 +487,63 @@ class _LoginFeatureCard extends StatelessWidget {
   }
 }
 
-class _LoginOutlineButton extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-
-  const _LoginOutlineButton({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: OutlinedButton(
-        onPressed: null,
-        style: OutlinedButton.styleFrom(
-          disabledForegroundColor: const Color(0xFFD2E1F2),
-          side: const BorderSide(
-            color: Color(0xFF43C9FF),
-            width: 1.5,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: iconColor, size: 28),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThreeDMSLogo extends StatelessWidget {
-  final double size;
-
-  const _ThreeDMSLogo({required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size + 35,
-      height: size + 22,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF07172D),
-                  Color(0xFF020A19),
-                  Color(0xFF0A2A56),
-                ],
-              ),
-              border: Border.all(
-                color: const Color(0xFF05D9FF),
-                width: 5,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0xFF008DFF),
-                  blurRadius: 27,
-                  spreadRadius: 4,
-                ),
-                BoxShadow(
-                  color: Color(0xFF00D9FF),
-                  blurRadius: 9,
-                  spreadRadius: 1,
-                ),
-                BoxShadow(
-                  color: Colors.black,
-                  blurRadius: 12,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: size * .78,
-            height: size * .78,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFF087BFF),
-                width: 8,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0xFF006DFF),
-                  blurRadius: 13,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-          ),
-          Text(
-            'MS',
-            style: TextStyle(
-              fontSize: size * .43,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              letterSpacing: -2,
-              foreground: Paint()
-                ..shader = const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFFFFFFF),
-                    Color(0xFFD8E8FF),
-                    Color(0xFF7E9DBF),
-                    Color(0xFFFFFFFF),
-                  ],
-                ).createShader(
-                  const Rect.fromLTWH(0, 0, 180, 100),
-                ),
-              shadows: const [
-                Shadow(
-                  color: Color(0xFF0B5B9F),
-                  offset: Offset(2, 4),
-                  blurRadius: 2,
-                ),
-                Shadow(
-                  color: Colors.black,
-                  offset: Offset(3, 6),
-                  blurRadius: 5,
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            top: size * .02,
-            child: CustomPaint(
-              size: Size(size * .42, size * .24),
-              painter: _GoldCrownPainter(),
-            ),
-          ),
-          Positioned(
-            bottom: -2,
-            child: Container(
-              width: size * .88,
-              height: 13,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(50),
-                border: Border.all(
-                  color: const Color(0xFF08D5FF),
-                  width: 2,
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0xFF00BFFF),
-                    blurRadius: 13,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoldCrownPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(size.width * .08, size.height * .32)
-      ..lineTo(size.width * .25, size.height * .55)
-      ..lineTo(size.width * .36, size.height * .12)
-      ..lineTo(size.width * .51, size.height * .52)
-      ..lineTo(size.width * .68, size.height * .08)
-      ..lineTo(size.width * .78, size.height * .55)
-      ..lineTo(size.width * .94, size.height * .30)
-      ..lineTo(size.width * .86, size.height * .88)
-      ..lineTo(size.width * .15, size.height * .88)
-      ..close();
-
-    final paint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFF2A0),
-          Color(0xFFFFC52E),
-          Color(0xFFB86A00),
-        ],
-      ).createShader(Offset.zero & size)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawShadow(path, Colors.black, 5, true);
-    canvas.drawPath(path, paint);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFFFFE8A0)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
-    );
-    final base = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        size.width * .14,
-        size.height * .78,
-        size.width * .72,
-        size.height * .17,
-      ),
-      const Radius.circular(3),
-    );
-    canvas.drawRRect(
-      base,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFFFFE68A), Color(0xFFB86B00)],
-        ).createShader(base.outerRect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _NeonLoginBackdropPainter extends CustomPainter {
-  const _NeonLoginBackdropPainter();
+class _NeonCityPainter extends CustomPainter {
+  const _NeonCityPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF03152E),
-            Color(0xFF010816),
-            Color(0xFF00142B),
-          ],
-        ).createShader(rect),
-    );
+    final bg = Paint()..shader = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xFF061B38), Color(0xFF020916), Color(0xFF010713)],
+    ).createShader(rect);
+    canvas.drawRect(rect, bg);
 
-    final glow = Paint()
-      ..color = const Color(0xFF087EFF).withOpacity(.20)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 45);
-    canvas.drawCircle(
-      Offset(size.width * .5, size.height * .35),
-      size.width * .55,
-      glow,
-    );
+    final glow = Paint()..color = const Color(0xFF087CC4).withOpacity(.13)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 38);
+    canvas.drawCircle(Offset(size.width * .5, size.height * .55), size.width * .42, glow);
 
-    // Neon city silhouettes behind the login panel.
-    final buildingPaint = Paint()..color = const Color(0xFF05264A);
-    final lightPaint = Paint()
-      ..color = const Color(0xFF16BFFF).withOpacity(.75)
-      ..strokeWidth = 1.2;
-    for (int i = 0; i < 25; i++) {
-      final x = size.width * i / 24;
-      final h = 35.0 + ((i * 37) % 85);
-      final w = size.width / 28;
-      final y = size.height * .49 - h;
-      canvas.drawRect(
-        Rect.fromLTWH(x, y, w, h),
-        buildingPaint,
-      );
-      for (int row = 0; row < 4; row++) {
-        for (int col = 0; col < 2; col++) {
-          final wx = x + 4 + col * (w * .42);
-          final wy = y + 8 + row * 13;
-          if (wx < x + w && wy < size.height * .49) {
-            canvas.drawRect(
-              Rect.fromLTWH(wx, wy, 2.2, 3.5),
-              lightPaint,
-            );
-          }
+    final buildingPaint = Paint()..color = const Color(0xFF071D36);
+    final linePaint = Paint()..color = const Color(0xFF1598D4).withOpacity(.38)..strokeWidth = 1;
+    final baseY = size.height * .78;
+    final buildings = <Rect>[
+      Rect.fromLTWH(0, baseY - 64, size.width * .12, 110),
+      Rect.fromLTWH(size.width * .10, baseY - 92, size.width * .13, 140),
+      Rect.fromLTWH(size.width * .22, baseY - 48, size.width * .10, 96),
+      Rect.fromLTWH(size.width * .70, baseY - 70, size.width * .11, 118),
+      Rect.fromLTWH(size.width * .80, baseY - 105, size.width * .12, 153),
+      Rect.fromLTWH(size.width * .91, baseY - 58, size.width * .09, 106),
+    ];
+    for (final building in buildings) {
+      canvas.drawRect(building, buildingPaint);
+      canvas.drawRect(building, linePaint);
+      for (double x = building.left + 7; x < building.right - 4; x += 13) {
+        for (double y = building.top + 9; y < building.bottom - 8; y += 17) {
+          canvas.drawRect(Rect.fromLTWH(x, y, 3, 5), Paint()..color = const Color(0xFF25BFFF).withOpacity(.42));
         }
       }
     }
 
-    final skyline = Paint()
-      ..color = const Color(0xFF00AFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    final wave = Path()
-      ..moveTo(0, size.height * .49)
-      ..quadraticBezierTo(
-        size.width * .20,
-        size.height * .43,
-        size.width * .38,
-        size.height * .49,
-      )
-      ..quadraticBezierTo(
-        size.width * .55,
-        size.height * .54,
-        size.width * .72,
-        size.height * .49,
-      )
-      ..quadraticBezierTo(
-        size.width * .88,
-        size.height * .43,
-        size.width,
-        size.height * .48,
-      );
-    canvas.drawPath(wave, skyline);
-
-    // Glowing digital globe at the bottom.
-    final globeCenter = Offset(size.width * .5, size.height * 1.04);
-    final globeRadius = size.width * .72;
-    final globePaint = Paint()
-      ..color = const Color(0xFF008EFF).withOpacity(.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    canvas.drawCircle(globeCenter, globeRadius, globePaint);
-    for (int i = 1; i <= 5; i++) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: globeCenter,
-          width: globeRadius * 2,
-          height: globeRadius * (i * .29),
-        ),
-        globePaint,
-      );
-    }
-    for (int i = -4; i <= 4; i++) {
-      final x = globeCenter.dx + i * size.width * .14;
-      final path = Path()
-        ..moveTo(x, size.height)
-        ..quadraticBezierTo(
-          globeCenter.dx,
-          size.height * .82,
-          globeCenter.dx + (x - globeCenter.dx) * .25,
-          size.height * .72,
-        );
+    final globePaint = Paint()..color = const Color(0xFF20BFFF).withOpacity(.23)..style = PaintingStyle.stroke..strokeWidth = 1;
+    final globeRect = Rect.fromCenter(center: Offset(size.width * .5, size.height * .94), width: size.width * .9, height: size.width * .34);
+    canvas.drawOval(globeRect, globePaint);
+    for (int i = -3; i <= 3; i++) {
+      final path = Path()..moveTo(size.width * .5 + i * size.width * .12, globeRect.top);
+      path.quadraticBezierTo(size.width * .5 + i * size.width * .18, size.height * .94, size.width * .5 + i * size.width * .12, globeRect.bottom);
       canvas.drawPath(path, globePaint);
     }
-    final nodePaint = Paint()
-      ..color = const Color(0xFF16DFFF)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    for (int i = 0; i < 7; i++) {
-      final x = size.width * (i + 1) / 8;
-      final y = size.height * (.94 + (i.isEven ? .025 : -.01));
-      canvas.drawCircle(Offset(x, y), 3, nodePaint);
+    for (int i = 1; i <= 3; i++) {
+      final y = globeRect.top + i * globeRect.height / 4;
+      canvas.drawOval(Rect.fromCenter(center: Offset(size.width * .5, y), width: globeRect.width * (1 - i * .12), height: 12), globePaint);
     }
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-// MAIN APP SHELL
+
+
+// MAIN APP SHELL — Chat, Voice Room, MY SOCIETY and Profile only.
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -953,15 +555,12 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
 
-  void openTab(int index) {
-    setState(() => selectedIndex = index);
-  }
+  void openTab(int index) => setState(() => selectedIndex = index);
 
   Future<void> logout() async {
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
-
     await FirebaseAuth.instance.signOut();
   }
 
@@ -982,8 +581,7 @@ class _HomePageState extends State<HomePage> {
           primary: Color(0xFF08A9FF),
           surface: Color(0xFF0A1A2D),
         ),
-        scaffoldBackgroundColor:
-            Color(0xFF030D1A),
+        scaffoldBackgroundColor: const Color(0xFF030D1A),
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFF030D1A),
@@ -994,31 +592,20 @@ class _HomePageState extends State<HomePage> {
           title: Row(
             children: [
               Image.asset(
-                'ms_logo.jpg.jpg',
-                width: 48,
-                height: 48,
-                fit: BoxFit.contain,
-              ),
+  'ms_logo.jpg.jpg',
+  width: 48,
+  height: 48,
+  fit: BoxFit.contain,
+),
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'MY SOCIETY 👑',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 19,
-                      ),
-                    ),
-                    Text(
-                      'Chat • Voice • Community',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                      ),
-                    ),
+                    Text('MY SOCIETY 👑',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
+                    Text('Chat • Voice • Community',
+                      style: TextStyle(fontSize: 11, color: Colors.white70)),
                   ],
                 ),
               ),
@@ -1033,9 +620,7 @@ class _HomePageState extends State<HomePage> {
             IconButton(
               tooltip: 'Notifications',
               onPressed: () {},
-              icon: const Icon(
-                Icons.notifications_none,
-              ),
+              icon: const Icon(Icons.notifications_none),
             ),
             PopupMenuButton<String>(
               tooltip: 'Account',
@@ -1044,61 +629,31 @@ class _HomePageState extends State<HomePage> {
                 if (value == 'logout') logout();
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'profile',
-                  child: Text('Profile'),
-                ),
-                PopupMenuItem(
-                  value: 'logout',
-                  child: Text('Log out'),
-                ),
+                PopupMenuItem(value: 'profile', child: Text('Profile')),
+                PopupMenuItem(value: 'logout', child: Text('Log out')),
               ],
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: CircleAvatar(
                   radius: 19,
-                  backgroundColor:
-                      const Color(0xFF08A9FF),
-                  backgroundImage:
-                      FirebaseAuth.instance.currentUser
-                                  ?.photoURL !=
-                              null
-                          ? NetworkImage(
-                              FirebaseAuth.instance
-                                  .currentUser!.photoURL!,
-                            )
-                          : null,
-                  child: FirebaseAuth.instance.currentUser
-                              ?.photoURL ==
-                          null
-                      ? const Icon(
-                          Icons.person,
-                          color: Colors.white,
-                        )
-                      : null,
+                  backgroundColor: const Color(0xFF08A9FF),
+                  backgroundImage: FirebaseAuth.instance.currentUser?.photoURL != null
+                    ? NetworkImage(FirebaseAuth.instance.currentUser!.photoURL!)
+                    : null,
+                  child: FirebaseAuth.instance.currentUser?.photoURL == null
+                    ? const Icon(Icons.person, color: Colors.white)
+                    : null,
                 ),
               ),
             ),
           ],
         ),
-        body: IndexedStack(
-          index: selectedIndex,
-          children: pages,
-        ),
+        body: IndexedStack(index: selectedIndex, children: pages),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Color(0xFF061426),
-            border: Border(
-              top: BorderSide(
-                color: Color(0xFF14558A),
-                width: 1.2,
-              ),
-            ),
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(24),
-            ),
+            border: Border(top: BorderSide(color: Color(0xFF14558A), width: 1.2)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
             top: false,
@@ -1111,34 +666,22 @@ class _HomePageState extends State<HomePage> {
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.chat_bubble_outline),
-                  selectedIcon: Icon(
-                    Icons.chat_bubble,
-                    color: Color(0xFF20B5FF),
-                  ),
+                  selectedIcon: Icon(Icons.chat_bubble, color: Color(0xFF20B5FF)),
                   label: 'Chat',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.mic_none),
-                  selectedIcon: Icon(
-                    Icons.mic,
-                    color: Color(0xFF20B5FF),
-                  ),
+                  selectedIcon: Icon(Icons.mic, color: Color(0xFF20B5FF)),
                   label: 'Voice Room',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.public),
-                  selectedIcon: Icon(
-                    Icons.public,
-                    color: Color(0xFF20B5FF),
-                  ),
+                  selectedIcon: Icon(Icons.public, color: Color(0xFF20B5FF)),
                   label: 'MY SOCIETY',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(
-                    Icons.person,
-                    color: Color(0xFF20B5FF),
-                  ),
+                  selectedIcon: Icon(Icons.person, color: Color(0xFF20B5FF)),
                   label: 'Profile',
                 ),
               ],
@@ -1222,15 +765,10 @@ class HomeTab extends StatelessWidget {
         ),
         title: Text(
           title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text(subtitle),
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
       ),
     );
   }
@@ -1240,10 +778,7 @@ class _StoryBubble extends StatelessWidget {
   final String label;
   final bool add;
 
-  const _StoryBubble({
-    required this.label,
-    this.add = false,
-  });
+  const _StoryBubble({required this.label, this.add = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1255,15 +790,11 @@ class _StoryBubble extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFF08A9FF),
-                width: 2.5,
-              ),
+              border: Border.all(color: const Color(0xFF08A9FF), width: 2.5),
             ),
             child: CircleAvatar(
               radius: 27,
-              backgroundColor:
-                  const Color(0xFF123B5D),
+              backgroundColor: const Color(0xFF123B5D),
               child: Icon(
                 add ? Icons.add : Icons.person,
                 color: const Color(0xFF20B5FF),
@@ -1272,15 +803,8 @@ class _StoryBubble extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.white,
-            ),
-          ),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.white)),
         ],
       ),
     );
@@ -1314,16 +838,11 @@ class _ChatTabState extends State<ChatTab> {
 
   @override
   Widget build(BuildContext context) {
-    final query =
-        searchController.text.toLowerCase().trim();
+    final query = searchController.text.toLowerCase().trim();
 
     final filtered = contacts.where((contact) {
-      return contact['name']!
-              .toLowerCase()
-              .contains(query) ||
-          contact['id']!
-              .toLowerCase()
-              .contains(query);
+      return contact['name']!.toLowerCase().contains(query) ||
+          contact['id']!.toLowerCase().contains(query);
     }).toList();
 
     return Column(
@@ -1332,15 +851,9 @@ class _ChatTabState extends State<ChatTab> {
           height: 112,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             children: const [
-              _StoryBubble(
-                label: 'My Story',
-                add: true,
-              ),
+              _StoryBubble(label: 'My Story', add: true),
               _StoryBubble(label: 'Friends'),
               _StoryBubble(label: 'Nusrat'),
               _StoryBubble(label: 'Rafiq'),
@@ -1359,11 +872,8 @@ class _ChatTabState extends State<ChatTab> {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: const Color(0xFF0B1B30),
-              hintStyle: const TextStyle(
-                color: Colors.white60,
-              ),
-              prefixIconColor:
-                  const Color(0xFF20B5FF),
+              hintStyle: const TextStyle(color: Colors.white60),
+              prefixIconColor: const Color(0xFF20B5FF),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(18),
                 borderSide: BorderSide.none,
@@ -1387,13 +897,10 @@ class _ChatTabState extends State<ChatTab> {
         const SizedBox(height: 8),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(
-                  child: Text('No users found'),
-                )
+              ? const Center(child: Text('No users found'))
               : ListView.builder(
                   keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior
-                          .onDrag,
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final contact = filtered[index];
@@ -1405,29 +912,13 @@ class _ChatTabState extends State<ChatTab> {
                         vertical: 5,
                       ),
                       child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.all(14),
+                        contentPadding: const EdgeInsets.all(14),
                         leading: const CircleAvatar(
-                          backgroundColor:
-                              Color(0xFF123B5D),
-                          child: Icon(
-                            Icons.person,
-                            color: Color(0xFF20B5FF),
-                          ),
+                          backgroundColor: Color(0xFF123B5D),
+                          child: Icon(Icons.person, color: Color(0xFF20B5FF)),
                         ),
-                        title: Text(
-                          contact['name']!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'ID: ${contact['id']}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                          ),
-                        ),
+                        title: Text(contact['name']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        subtitle: Text('ID: ${contact['id']}', style: const TextStyle(color: Colors.white70)),
                         trailing: const Icon(
                           Icons.chevron_right,
                           color: blue,
@@ -1436,8 +927,7 @@ class _ChatTabState extends State<ChatTab> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  ConversationPage(
+                              builder: (_) => ConversationPage(
                                 name: contact['name']!,
                                 societyId: contact['id']!,
                               ),
@@ -1482,13 +972,11 @@ class ConversationPage extends StatefulWidget {
       _ConversationPageState();
 }
 
-class _ConversationPageState
-    extends State<ConversationPage> {
+class _ConversationPageState extends State<ConversationPage> {
   final TextEditingController messageController =
       TextEditingController();
 
-  final ScrollController scrollController =
-      ScrollController();
+  final ScrollController scrollController = ScrollController();
 
   final List<Map<String, dynamic>> messages = [
     {'text': 'Welcome to MY SOCIETY!', 'mine': false},
@@ -1536,10 +1024,7 @@ class _ConversationPageState
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.name,
-              style: const TextStyle(fontSize: 17),
-            ),
+            Text(widget.name, style: const TextStyle(fontSize: 17)),
             Text(
               widget.societyId,
               style: const TextStyle(
@@ -1566,25 +1051,19 @@ class _ConversationPageState
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   child: Container(
-                    constraints:
-                        const BoxConstraints(maxWidth: 280),
-                    margin: const EdgeInsets.only(
-                      bottom: 12,
-                    ),
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 15,
                       vertical: 11,
                     ),
                     decoration: BoxDecoration(
-                      color: mine
-                          ? const Color(0xFF087FD1)
-                          : const Color(0xFF0B1B30),
-                      borderRadius:
-                          BorderRadius.circular(18),
+                      color: mine ? const Color(0xFF087FD1) : const Color(0xFF0B1B30),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
                       message['text'] as String,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                       ),
@@ -1599,15 +1078,9 @@ class _ConversationPageState
             child: Container(
               width: double.infinity,
               color: const Color(0xFF061426),
-              padding: const EdgeInsets.fromLTRB(
-                12,
-                8,
-                12,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               child: Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
@@ -1617,22 +1090,16 @@ class _ConversationPageState
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => sendMessage(),
                       decoration: InputDecoration(
-                        hintText:
-                            'Write a private message...',
+                        hintText: 'Write a private message...',
                         filled: true,
-                        fillColor:
-                            const Color(0xFF0B1B30),
-                        hintStyle: const TextStyle(
-                          color: Colors.white54,
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(
+                        fillColor: const Color(0xFF0B1B30),
+                        hintStyle: const TextStyle(color: Colors.white54),
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(25),
+                          borderRadius: BorderRadius.circular(25),
                           borderSide: BorderSide.none,
                         ),
                       ),
@@ -1675,11 +1142,7 @@ class ProfileTab extends StatelessWidget {
             const CircleAvatar(
               radius: 42,
               backgroundColor: Color(0xFF123B5D),
-              child: Icon(
-                Icons.person,
-                size: 45,
-                color: Color(0xFF20B5FF),
-              ),
+              child: Icon(Icons.person, size: 45, color: Color(0xFF20B5FF)),
             ),
             const SizedBox(height: 18),
             Text(
@@ -1693,9 +1156,7 @@ class ProfileTab extends StatelessWidget {
             Text(
               user?.email ?? user?.phoneNumber ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white70,
-              ),
+              style: const TextStyle(color: Colors.white70),
             ),
           ],
         ),
